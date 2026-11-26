@@ -24,7 +24,12 @@ export default defineConfig({
       },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/AHHMED-J/OpenUML' }],
       customCss: ['./src/styles/custom.css'],
-      components: { Footer: './src/components/Footer.astro', Hero: './src/components/Hero.astro' },
+      components: {
+        Footer: './src/components/Footer.astro',
+        Hero: './src/components/Hero.astro',
+        // Starlight's search plus suggestions and the sidebar sections while the field is empty.
+        Search: './src/components/Search.astro'
+      },
       // Share picture on every page; share title and JSON-LD on the home pages (see the file).
       routeMiddleware: './src/routeData.ts',
       sidebar: [
