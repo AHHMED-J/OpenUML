@@ -1,13 +1,14 @@
 ---
 // Starlight's footer plus the project notice on every page (same wording as the README).
+// Search leaves both lines out: on every page, they made every page a result for "StarUML".
 import Default from '@astrojs/starlight/components/Footer.astro'
 
 const es = Astro.locals.starlightRoute.locale === 'es'
 ---
 
 <Default />
-<p class="openuml-byline">{es ? 'Por Ahhmed Jalife' : 'By Ahhmed Jalife'}</p>
-<p class="openuml-notice">
+<p class="openuml-byline" data-pagefind-ignore>{es ? 'Por Ahhmed Jalife' : 'By Ahhmed Jalife'}</p>
+<p class="openuml-notice" data-pagefind-ignore>
   {
     es
       ? 'OpenUML es un proyecto independiente, escrito desde especificaciones de comportamiento, sin código, íconos ni recursos propietarios de terceros. StarUML is a trademark of MKLab Co., Ltd.; OpenUML no está afiliado a MKLab ni a ningún otro fabricante de herramientas UML. Licencia MIT.'
