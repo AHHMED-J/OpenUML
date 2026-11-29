@@ -1,0 +1,180 @@
+---
+// Starlight's search, plus what it shows while the field is empty: suggested searches and the
+// sections of the sidebar. The panel is a <template> that scripts/searchEmpty.ts moves into the
+// search dialog (Starlight's own markup has no slot for it) and hides as soon as there is a query.
+import Default from '@astrojs/starlight/components/Search.astro'
+import { Icon } from '@astrojs/starlight/components'
+import { SEARCH_EMPTY_COPY, SEARCH_SECTIONS, SEARCH_SUGGESTIONS } from '../searchSuggestions'
+
+type SidebarEntry = (typeof Astro.locals.starlightRoute.sidebar)[number]
+type SidebarLink = Extract<SidebarEntry, { type: 'link' }>
+
+const route = Astro.locals.starlightRoute
+const lang = route.locale === 'es' ? 'es' : 'en'
+const copy = SEARCH_EMPTY_COPY[lang]
+
+// Every link of the sidebar, in its order, with the label and address of this page's language.
+const flatten = (entries: SidebarEntry[]): SidebarLink[] =>
+  entries.flatMap((entry) => (entry.type === 'link' ? [entry] : flatten(entry.entries)))
+// "/es/docs/files/" → "docs/files", the key of SEARCH_SECTIONS.
+const slugOf = (href: string) =>
+  href
+    .replace(/^\/+|\/+$/g, '')
+    .replace(route.locale ? new RegExp(`^${route.locale}(/|$)`) : /^$/, '')
+const sections = flatten(route.sidebar).map((link) => {
+  const info = SEARCH_SECTIONS[slugOf(link.href)]
+  return { label: link.label, href: link.href, icon: info?.icon ?? 'document', summary: info?.summary[lang] }
+})
+---
+
+<Default {...Astro.props} />
+
+<template id="openuml-search-empty">
+  <div class="openuml-search-empty" data-search-empty>
+    <section aria-labelledby="openuml-search-suggested">
+      <h2 id="openuml-search-suggested">{copy.suggested}</h2>
+      <ul class="openuml-search-chips" role="list">
+        {
+          SEARCH_SUGGESTIONS[lang].map((query) => (
+            <li>
+              <button type="button" data-search-query={query} aria-label={`${copy.searchFor}: ${query}`}>
+                <Icon name="magnifier" />
+                <span>{query}</span>
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+    <nav aria-labelledby="openuml-search-explore">
+      <h2 id="openuml-search-explore">{copy.explore}</h2>
+      <ul class="openuml-search-sections" role="list">
+        {
+          sections.map((section) => (
+            <li>
+              <a href={section.href}>
+                <Icon name={section.icon} />
+                <span class="openuml-search-section-text">
+                  <span class="openuml-search-section-label">{section.label}</span>
+                  {section.summary && <span class="openuml-search-section-summary">{section.summary}</span>}
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+</template>
+
+<script>
+  import '../scripts/searchEmpty'
+</script>
+
+<style is:global>
+  /* Unlayered, like custom.css: the classes are this panel's own. */
+  .openuml-search-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .openuml-search-empty[hidden] {
+    display: none;
+  }
+  .openuml-search-empty h2 {
+    margin: 0 0 0.5rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--sl-color-gray-3);
+  }
+  .openuml-search-empty ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Suggested searches: chips that wrap. */
+  .openuml-search-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .openuml-search-chips button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 999px;
+    background-color: var(--sl-color-black);
+    color: var(--sl-color-gray-1);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    line-height: 1.25;
+    cursor: pointer;
+  }
+  .openuml-search-chips button svg {
+    color: var(--sl-color-gray-3);
+    font-size: 0.875em;
+  }
+  .openuml-search-chips button:hover {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+
+  /* Sections of the documentation: one column on phones, two on wider screens. */
+  .openuml-search-sections {
+    display: grid;
+    gap: 0.5rem;
+  }
+  @media (min-width: 36rem) {
+    .openuml-search-sections {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .openuml-search-sections a {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    height: 100%;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    background-color: var(--sl-color-black);
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  .openuml-search-sections a > svg {
+    flex: none;
+    margin-top: 0.125rem;
+    font-size: 1.25rem;
+    color: var(--sl-color-text-accent);
+  }
+  .openuml-search-sections a:hover {
+    border-color: var(--sl-color-accent);
+  }
+  .openuml-search-section-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .openuml-search-section-label {
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+  }
+  .openuml-search-section-summary {
+    font-size: var(--sl-text-xs);
+    line-height: 1.4;
+    color: var(--sl-color-gray-2);
+  }
+
+  .openuml-search-chips button:focus-visible,
+  .openuml-search-sections a:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+    background-color: var(--sl-color-accent-low);
+  }
+</style>
