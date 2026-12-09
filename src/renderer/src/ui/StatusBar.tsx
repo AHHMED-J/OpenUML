@@ -29,6 +29,7 @@ export function StatusBar(): React.JSX.Element {
   const pending = useProjectStore((s) => (s.version >= 0 ? idef0PendingCount() : 0))
   const locked = useUiStore((s) => s.toolLocked)
   const update = useUiStore((s) => s.update)
+  const updateProgress = useUiStore((s) => s.updateProgress)
   const single = models.length === 1 ? (models[0] as Elem) : null
   // Without the tab row (Compact mode, one diagram), the path names the diagram when nothing is selected.
   const tabRow = useTabRowShown()
@@ -63,10 +64,20 @@ export function StatusBar(): React.JSX.Element {
       {update ? (
         <button
           className="status-item status-button status-update"
-          title={`OpenUML ${update.version} is available: click to download it`}
+          title={
+            updateProgress?.phase === 'downloading'
+              ? `Downloading OpenUML ${update.version}`
+              : updateProgress?.phase === 'ready'
+                ? `OpenUML ${update.version} is ready: click to restart and install it`
+                : `OpenUML ${update.version} is available: click to ${update.canInstall ? 'download and install' : 'download'} it`
+          }
           onClick={() => void offerUpdate()}
         >
-          Update {update.version}
+          {updateProgress?.phase === 'downloading'
+            ? `Downloading ${update.version} ${updateProgress.percent}%`
+            : updateProgress?.phase === 'ready'
+              ? `Restart to update to ${update.version}`
+              : `Update ${update.version}`}
         </button>
       ) : null}
       {pending > 0 ? (

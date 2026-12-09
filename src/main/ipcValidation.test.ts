@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  sanitizeInstallTime,
   allowedExternalUrl,
   findFileArgument,
   isAbsolutePath,
@@ -135,5 +136,16 @@ describe('allowedExternalUrl', () => {
     ]) {
       expect(allowedExternalUrl(url)).toBeNull()
     }
+  })
+})
+
+describe('sanitizeInstallTime', () => {
+  it('accepts only the three known answers', () => {
+    expect(sanitizeInstallTime('restart')).toBe('restart')
+    expect(sanitizeInstallTime('quit')).toBe('quit')
+    expect(sanitizeInstallTime('cancel')).toBe('cancel')
+    expect(sanitizeInstallTime('now')).toBeNull()
+    expect(sanitizeInstallTime(1)).toBeNull()
+    expect(sanitizeInstallTime(undefined)).toBeNull()
   })
 })

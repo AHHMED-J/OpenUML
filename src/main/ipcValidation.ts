@@ -196,3 +196,8 @@ export function allowedExternalUrl(url: unknown): string | null {
   }
   return null
 }
+
+/** `restart`, `quit` or `cancel` from the renderer's install request; null for anything else. */
+export function sanitizeInstallTime(value: unknown): 'restart' | 'quit' | 'cancel' | null {
+  return value === 'restart' || value === 'quit' || value === 'cancel' ? value : null
+}

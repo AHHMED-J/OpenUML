@@ -251,6 +251,9 @@ export async function handleCloseRequest(beforeClose?: () => Promise<void>): Pro
     rememberWorkingDiagrams()
     await beforeClose?.()
     bridge?.confirmClose()
+  } else {
+    // A restart for an update is called off; the update stays for the next quit.
+    void bridge?.installUpdate('cancel').catch(() => undefined)
   }
 }
 
