@@ -68,7 +68,7 @@ export function StatusBar(): React.JSX.Element {
             updateProgress?.phase === 'downloading'
               ? `Downloading OpenUML ${update.version}`
               : updateProgress?.phase === 'ready'
-                ? `OpenUML ${update.version} is ready: click to restart and install it`
+                ? `OpenUML ${update.version} will be installed when you close OpenUML: click for options`
                 : `OpenUML ${update.version} is available: click to ${update.canInstall ? 'download and install' : 'download'} it`
           }
           onClick={() => void offerUpdate()}
@@ -76,7 +76,7 @@ export function StatusBar(): React.JSX.Element {
           {updateProgress?.phase === 'downloading'
             ? `Downloading ${update.version} ${updateProgress.percent}%`
             : updateProgress?.phase === 'ready'
-              ? `Restart to update to ${update.version}`
+              ? `Update ${update.version} ready`
               : `Update ${update.version}`}
         </button>
       ) : null}

@@ -204,11 +204,13 @@ interface AvailableUpdate {
   readonly canInstall?: boolean
 }
 
-/** Where an in-app update stands once the user agreed to it. */
+/** Where an in-app update stands once the user asked for it. */
 interface UpdateProgress {
-  readonly phase: 'downloading' | 'ready'
+  readonly phase: 'downloading' | 'ready' | 'error'
   /** Download progress, 0 to 100. */
   readonly percent: number
+  /** Why the update failed (phase `error`). */
+  readonly message?: string
 }
 
 export interface UiState {
@@ -247,6 +249,8 @@ export interface UiState {
   readonly update: AvailableUpdate | null
   /** The in-app download of `update`, null before the user agreed to it. */
   readonly updateProgress: UpdateProgress | null
+  /** The update card was hidden by the user: it stays hidden for the session (the status bar reopens it). */
+  readonly updateCardHidden: boolean
   /** Keyboard shortcuts the user customized (per command; see `keybindings.ts`). */
   readonly keybindings: KeybindingOverrides
 
@@ -300,6 +304,7 @@ export interface UiState {
   setAppVersion(version: string): void
   setUpdate(update: AvailableUpdate | null): void
   setUpdateProgress(progress: UpdateProgress | null): void
+  setUpdateCardHidden(hidden: boolean): void
   setKeybindings(keybindings: KeybindingOverrides): void
 }
 
@@ -448,6 +453,7 @@ export function createUiStore() {
       appVersion: null,
       update: null,
       updateProgress: null,
+      updateCardHidden: false,
       keybindings: sanitizeOverrides(loadJson<unknown>('keybindings', {}), platform),
 
       clickTool(tool) {
@@ -664,6 +670,9 @@ export function createUiStore() {
       },
       setUpdateProgress(updateProgress) {
         set({ updateProgress })
+      },
+      setUpdateCardHidden(updateCardHidden) {
+        set({ updateCardHidden })
       },
       setKeybindings(keybindings) {
         set({ keybindings })
