@@ -49,7 +49,40 @@ function format(a: Point): string {
   return `${a.x},${a.y}`
 }
 
-/** The route of a connection: the automatic one with its pinned ends moved to their anchors. */
+/**
+ * Where the segment from `from` (outside `box`) toward `to` first meets the box's border, or null when it
+ * does not. The routing stops ends a unit short of the border (its junction margin); a Simple Space line
+ * must touch the border at any zoom, so its automatic ends are moved onto it here.
+ */
+export function borderPointToward(from: Point, to: Point, box: Rect): Point | null {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  let t0 = 0
+  let t1 = 1
+  const edges: ReadonlyArray<readonly [number, number]> = [
+    [-dx, from.x - box.left],
+    [dx, box.left + box.width - from.x],
+    [-dy, from.y - box.top],
+    [dy, box.top + box.height - from.y]
+  ]
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null
+      continue
+    }
+    const r = q / p
+    if (p < 0) {
+      if (r > t1) return null
+      if (r > t0) t0 = r
+    } else {
+      if (r < t0) return null
+      if (r < t1) t1 = r
+    }
+  }
+  return t0 > 0 ? { x: from.x + dx * t0, y: from.y + dy * t0 } : null
+}
+
+/** The route of a connection: the automatic one with its ends on the blocks' borders, or at their pinned anchors. */
 export function routeConnection(edge: EdgeView, ctx: LayoutContext): RoutedEdge {
   const routed = routeEdgeView(edge, ctx)
   const points = [...routed.points]
@@ -58,8 +91,18 @@ export function routeConnection(edge: EdgeView, ctx: LayoutContext): RoutedEdge 
     const anchor = parseAnchor(edge[FIELD[end]])
     const block = edge[end]
     const box = block ? ctx.nodeLayout(block._id)?.box : undefined
-    if (!anchor || !box) continue
-    points[end === 'tail' ? 0 : points.length - 1] = { x: box.left + anchor.x * box.width, y: box.top + anchor.y * box.height }
+    if (!box) continue
+    const i = end === 'tail' ? 0 : points.length - 1
+    if (anchor) {
+      points[i] = { x: box.left + anchor.x * box.width, y: box.top + anchor.y * box.height }
+      continue
+    }
+    // The line runs from the point beyond the end (the next one) through the end, into the block.
+    const next = points[end === 'tail' ? 1 : points.length - 2]
+    const current = points[i]
+    if (!next || !current) continue
+    const far = { x: next.x + (current.x - next.x) * 1000, y: next.y + (current.y - next.y) * 1000 }
+    points[i] = borderPointToward(next, far, box) ?? current
   }
   return { ...routed, points }
 }
