@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import type React from 'react'
 import { setFields, setFieldsOfAll } from '../../commands'
-import { FONT_SIZES } from '../../diagram'
+import { FONT_SIZES, MAX_SPACE_IMAGE_BYTES, spaceImageOf } from '../../diagram'
 import { innerDiagramOf, isKindOf, type Elem, type Font, type View } from '../../model'
 import { projectStore } from '../../store'
 import { reportError } from '../app/commands'
@@ -88,6 +88,44 @@ function TextField({ block, field, multiline }: { block: Elem; field: 'name' | '
   )
 }
 
+/** Choose or remove the picture of a block (kept in the file, so a space stays one file). */
+function ImageField({ block }: { block: Elem }): React.JSX.Element {
+  const has = spaceImageOf(block['image']) !== null
+  const set = (image: string): void => run(() => setFields(projectStore.getState().engine, block, { image }, image ? 'Set Image' : 'Remove Image'))
+  const pick = (file: File | undefined): void => {
+    if (!file) return
+    if (file.size > MAX_SPACE_IMAGE_BYTES) return uiStore.getState().toast('That picture is too large (1.5 MB at most).')
+    const reader = new FileReader()
+    reader.onload = () => {
+      const url = String(reader.result)
+      if (spaceImageOf(url)) set(url)
+      else uiStore.getState().toast('Use a PNG, JPEG, WebP or GIF picture.')
+    }
+    reader.readAsDataURL(file)
+  }
+  return (
+    <div className="space-image">
+      <label className="button">
+        {has ? 'Change…' : 'Choose…'}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          hidden
+          onChange={(e) => {
+            pick(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+      </label>
+      {has ? (
+        <button className="button" onClick={() => set('')}>
+          Remove
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 function Row({ id, label, children }: { id: string; label: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <div className="prop-row">
@@ -132,6 +170,11 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
       ) : null}
       {blocks.length > 0 ? (
         <>
+          {only?.model ? (
+            <Row id="space-image" label="Picture">
+              <ImageField block={only.model} />
+            </Row>
+          ) : null}
           <Row id="space-corners" label="Corners">
             <select
               id="space-corners"

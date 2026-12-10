@@ -2493,3 +2493,10 @@ button.space-crumb:hover {
   font-size: 12px;
   color: var(--text-muted);
 }
+.space-image {
+  display: flex;
+  gap: 6px;
+}
+.space-image .button {
+  cursor: pointer;
+}

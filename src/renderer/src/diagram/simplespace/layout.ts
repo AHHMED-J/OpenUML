@@ -3,14 +3,18 @@
  * wrapped to the block and centered. Rounded or square corners (`square`). Text is edited in place.
  */
 import type { NodeView } from '../../model'
+import type { Rect } from '../core'
 import { withFontStyle, wrapText } from '../core'
 import { nodeLayout, styleOf } from '../layout/helpers'
 import type { EditRegion, LayoutContext, NodeLayout, TextLine } from '../layout/types'
+import { imageOf } from './image'
 import { SIMPLESPACE_TITLE_SYNTAX } from './quickEdit'
 
 export interface BlockData {
   readonly lines: readonly TextLine[]
   readonly square: boolean
+  /** The picture and where it is drawn (above the text), when the block has one. */
+  readonly image?: { readonly href: string; readonly box: Rect }
   /** Blocks inside this one (shown as a small badge). */
   readonly inside: number
 }
@@ -18,6 +22,9 @@ export interface BlockData {
 const PAD = 12
 const GAP = 6
 const MIN = { width: 80, height: 44 }
+/** Height a picture takes: a share of the block, at least this much. */
+const IMAGE_MIN = 60
+const IMAGE_SHARE = 0.55
 
 export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<BlockData> {
   const style = styleOf(view)
@@ -25,6 +32,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   const title = typeof model?.['name'] === 'string' ? (model['name'] as string) : ''
   const body = typeof model?.['body'] === 'string' ? (model['body'] as string) : ''
   const square = model?.['square'] === true
+  const picture = imageOf(model?.['image'])
   const inside = Array.isArray(model?.['blocks']) ? (model['blocks'] as unknown[]).length : 0
   const titleFont = withFontStyle(style.font, true, false)
   const lineHeight = Math.max(1, ctx.measurer.measure('Ag', style.font).height)
@@ -37,7 +45,17 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
     const height = t.length * titleHeight + b.length * lineHeight + (t.length > 0 && b.length > 0 ? GAP : 0)
     return { t, b, height }
   }
-  const minHeight = Math.max(MIN.height, content(Math.max(MIN.width, Math.round(view.width ?? 0))).height + PAD * 2)
+  const textMin = content(Math.max(MIN.width, Math.round(view.width ?? 0))).height
+  const minHeight = Math.max(MIN.height, picture ? textMin + IMAGE_MIN + PAD * 3 : textMin + PAD * 2)
+  /** Where the picture goes and the room left under it for the text. */
+  const split = (box: Rect, textHeight: number): { image: Rect | null; textTop: number; textRoom: number } => {
+    if (!picture) return { image: null, textTop: box.top, textRoom: box.height }
+    const room = box.height - PAD * 3 - textHeight
+    const h = textHeight > 0 ? Math.max(IMAGE_MIN, Math.min(room, Math.round(box.height * IMAGE_SHARE))) : box.height - PAD * 2
+    const image = { left: box.left + PAD, top: box.top + PAD, width: Math.max(0, box.width - PAD * 2), height: h }
+    const textTop = image.top + h + PAD
+    return { image, textTop, textRoom: box.top + box.height - textTop }
+  }
   return nodeLayout<BlockData>(view, {
     minWidth: MIN.width,
     minHeight,
@@ -45,7 +63,8 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
     style,
     data: (box) => {
       const c = content(box.width)
-      let y = box.top + (box.height - c.height) / 2
+      const s = split(box, c.height)
+      let y = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0)
       const lines: TextLine[] = []
       const place = (rows: string[], font: typeof style.font, h: number): void => {
         for (const text of rows) {
@@ -56,12 +75,13 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       place(c.t, titleFont, titleHeight)
       if (c.t.length > 0 && c.b.length > 0) y += GAP
       place(c.b, style.font, lineHeight)
-      return { lines, square, inside }
+      return { lines, square, inside, ...(picture && s.image ? { image: { href: picture, box: s.image } } : {}) }
     },
     regions: (box): EditRegion[] => {
       if (!model) return []
       const c = content(box.width)
-      const top = box.top + (box.height - c.height) / 2
+      const s = split(box, c.height)
+      const top = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0)
       const left = box.left + PAD
       const width = Math.max(0, box.width - PAD * 2)
       const inPlace = { color: style.fontColor }
@@ -69,7 +89,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       // An empty block offers its title; a block with a paragraph only edits that paragraph.
       if (c.t.length > 0 || c.b.length === 0) {
         const h = Math.max(titleHeight, c.t.length * titleHeight)
-        regions.push({ box: { left, top: c.t.length > 0 ? top : box.top + (box.height - h) / 2, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: titleFont, inPlace })
+        regions.push({ box: { left, top: c.t.length > 0 ? top : s.textTop + (s.textRoom - h) / 2, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: titleFont, inPlace })
       }
       if (c.b.length > 0) {
         const bodyTop = top + c.t.length * titleHeight + (c.t.length > 0 ? GAP : 0)

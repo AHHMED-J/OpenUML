@@ -21,6 +21,7 @@ import { palettesFor } from '../../ui/toolbox/palettes'
 import { FixedWidthTextMeasurer } from '../core'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
 import type { BlockData } from './layout'
+import { imageOf } from './image'
 import { ensureNotations } from '../notations'
 import { crumbsOf, isSimpleSpaceDiagram, openTargetOf, parentDiagramOf } from './navigation'
 
@@ -179,6 +180,44 @@ describe('block text and corners', () => {
     const back = readMdj(writeMdj(t.project))
     const block = Array.from(walk(back.project)).find((e) => e._type === 'SimpleSpaceBlock') as Elem
     expect([block['name'], block['body'], block['square']]).toEqual(['Block 1', 'Notes', true])
+  })
+})
+
+describe('pictures in blocks', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+
+  it('accepts only raster data URLs', () => {
+    expect(imageOf(PNG)).toBe(PNG)
+    expect(imageOf('')).toBeNull()
+    expect(imageOf('https://example.com/a.png')).toBeNull()
+    expect(imageOf('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=')).toBeNull()
+    expect(imageOf('data:image/png;base64,AAAA" onload="x')).toBeNull()
+  })
+
+  it('draws the picture above the text and keeps the text inside the block', () => {
+    const t = setup()
+    const v = t.block(t.diagram, 0, 0) as NodeView
+    t.engine.transact('Picture', (b) => b.set(v.model as Elem, 'image', PNG))
+    const node = computeDiagramLayout(t.diagram, t.repository, new FixedWidthTextMeasurer()).nodes.get(v._id)!
+    const data = node.data as BlockData
+    expect(data.image?.href).toBe(PNG)
+    const image = data.image!.box
+    expect(image.top).toBeGreaterThanOrEqual(node.box.top)
+    for (const line of data.lines) {
+      expect(line.box.top).toBeGreaterThanOrEqual(image.top + image.height)
+      expect(line.box.top + line.box.height).toBeLessThanOrEqual(node.box.top + node.box.height)
+    }
+  })
+
+  it('ignores a value that is not a picture and keeps a valid one in the file', () => {
+    const t = setup()
+    const v = t.block(t.diagram, 0, 0) as NodeView
+    t.engine.transact('Picture', (b) => b.set(v.model as Elem, 'image', 'javascript:alert(1)'))
+    const layout = () => computeDiagramLayout(t.diagram, t.repository, new FixedWidthTextMeasurer()).nodes.get(v._id)!.data as BlockData
+    expect(layout().image).toBeUndefined()
+    t.engine.transact('Picture', (b) => b.set(v.model as Elem, 'image', PNG))
+    const back = readMdj(writeMdj(t.project))
+    expect((Array.from(walk(back.project)).find((e) => e._type === 'SimpleSpaceBlock') as Elem)['image']).toBe(PNG)
   })
 })
 

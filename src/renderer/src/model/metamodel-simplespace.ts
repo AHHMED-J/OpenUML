@@ -12,8 +12,8 @@ const SIMPLESPACE_MODEL_TYPES: TypeDef[] = [
   // The top of a space: its blocks, their connections and (in `ownedElements`) its diagram.
   t('SimpleSpaceSpace', 'ExtensibleModel', [objs('blocks', 'SimpleSpaceBlock'), objs('connections', 'SimpleSpaceConnection')]),
   // A block's name is its text. Its inner diagram lives in `ownedElements`, its content in `blocks`.
-  // `body` is the paragraph under the title (either may be empty); `square` draws square corners.
-  t('SimpleSpaceBlock', 'SimpleSpaceSpace', [str('body', ''), bool('square', false)]),
+  // `body` is the paragraph under the title (either may be empty); `square` draws square corners, `image` is a picture (a data URL) above the text.
+  t('SimpleSpaceBlock', 'SimpleSpaceSpace', [str('body', ''), bool('square', false), str('image', '')]),
   t('SimpleSpaceConnection', 'DirectedRelationship', [bool('showArrow', true)])
 ]
 
