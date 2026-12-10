@@ -550,8 +550,11 @@ export function moveEdgeLabel(env: DiagramEnv, layout: DiagramLayout, edgeId: st
 export function deleteViews(env: DiagramEnv, ids: readonly string[], name?: string): void {
   let views = viewsById(env, ids)
   const hook = hooksFor(env.diagram)?.deleteViews
-  if (hook) views = hook(env, views)
-  if (views.length > 0) deleteFromView(env.engine, views, name)
+  // The hook's changes and the deletion are one undo step (nested transactions join the outer one).
+  env.engine.transact(name ?? 'Delete', () => {
+    if (hook) views = hook(env, views)
+    if (views.length > 0) deleteFromView(env.engine, views, name)
+  })
 }
 
 // ---------------------------------------------------------------------------------------------

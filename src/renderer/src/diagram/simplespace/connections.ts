@@ -92,7 +92,7 @@ export function borderPointToward(from: Point, to: Point, box: Rect): Point | nu
 const ON_LINE = 'on:'
 
 /** The connection a branch hangs on, or null for a line that ends on blocks. */
-function hangsOn(edge: EdgeView): string | null {
+export function hangsOn(edge: EdgeView): string | null {
   const v = edge[FIELD.tail]
   return typeof v === 'string' && v.startsWith(ON_LINE) ? v.slice(ON_LINE.length) : null
 }
@@ -108,6 +108,22 @@ export function dependsOn(edge: EdgeView, target: string, ctx: Pick<LayoutContex
 }
 
 const MAX_DEPTH = 16
+
+/** Prefix of a tail anchor that frees a branch whose line was deleted: `at:x,y`, the point where it started. */
+const FREE_AT = 'at:'
+
+/** The point a freed branch starts at (diagram units), or null. */
+function freeStartOf(edge: EdgeView): Point | null {
+  const v = edge[FIELD.tail]
+  if (typeof v !== 'string' || !v.startsWith(FREE_AT)) return null
+  const m = /^at:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(v)
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : null
+}
+
+/** The anchor a branch gets when its line is deleted: the point it started at, as a free start. */
+export function freeAnchor(p: Point): string {
+  return `${FREE_AT}${Math.round(p.x * 100) / 100},${Math.round(p.y * 100) / 100}`
+}
 
 /**
  * Whether the branch `edge` may hang on the line `parent`: not itself, and no cycle (`parent` must not
@@ -141,7 +157,12 @@ export function routeConnection(edge: EdgeView, ctx: LayoutContext, depth = 0): 
   const parentId = hangsOn(edge)
   const parent = parentId !== null && depth < MAX_DEPTH ? (ctx.repository.get(parentId) as EdgeView | undefined) : undefined
   const junction = parent && mayHangOn(edge, parent, ctx) ? meetPoint(routeConnection(parent, ctx, depth + 1).points, centerOf(edge.head, ctx)) : null
+  const free = freeStartOf(edge)
   for (const end of ['tail', 'head'] as const) {
+    if (end === 'tail' && free) {
+      points[0] = free
+      continue
+    }
     if (end === 'tail' && junction) {
       points[0] = junction
       continue

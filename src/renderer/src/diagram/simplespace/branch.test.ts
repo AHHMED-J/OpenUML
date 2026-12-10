@@ -10,6 +10,7 @@ import { FixedWidthTextMeasurer } from '../core'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
 import { ensureNotations } from '../notations'
 import { dependsOn, mayHangOn } from './connections'
+import { deleteViews } from '../editor/actions'
 
 const EPS = 1e-6
 const measurer = new FixedWidthTextMeasurer()
@@ -115,5 +116,27 @@ describe('a branch of a T', () => {
     expect(t.branch['tailAnchor']).toBe(`on:${t.trunk._id}`)
     t.engine.undo()
     expect(t.branch['tailAnchor']).not.toBe(`on:${t.trunk._id}`)
+  })
+
+  it('deleting its line frees the branch: it stays where it started, and no longer follows the blocks', () => {
+    const t = tee()
+    const env = { engine: t.engine, diagram: t.diagram, measurer }
+    deleteViews(env, [t.trunk._id])
+    expect(t.repository.get(t.branch._id)).toBeDefined()
+    expect(t.repository.get(t.trunk._id)).toBeUndefined()
+    expect(start(t)?.x).toBeCloseTo(280, 2)
+    expect(start(t)?.y).toBeCloseTo(45, 2)
+    // Moving the blocks no longer moves the freed start.
+    t.engine.transact('move a', (bl) => bl.set(t.a, 'top', 120))
+    expect(start(t)?.x).toBeCloseTo(280, 2)
+    expect(start(t)?.y).toBeCloseTo(45, 2)
+  })
+
+  it('undo of the deletion brings the line and the branch back on it', () => {
+    const t = tee()
+    const env = { engine: t.engine, diagram: t.diagram, measurer }
+    deleteViews(env, [t.trunk._id])
+    t.engine.undo()
+    expect(t.branch['tailAnchor']).toBe(`on:${t.trunk._id}`)
   })
 })

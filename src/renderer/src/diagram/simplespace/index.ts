@@ -3,8 +3,9 @@
  * that hold a diagram of their own. Double-clicking the text of a block edits it; double-clicking the
  * rest of the block enters it (`openTarget` = the block's inner diagram, see `navigation.ts`).
  */
-import { registerDiagramHooks } from '../editor/actions'
-import { reconnectConnection, routeConnection } from './connections'
+import { layoutOf, registerDiagramHooks } from '../editor/actions'
+import { freeAnchor, hangsOn, reconnectConnection, routeConnection } from './connections'
+import type { EdgeView, Point } from '../../model'
 import { addPictureAt } from './picture'
 import { buildEdgeLayout } from '../layout/edges'
 import { registerEdgeNotation, registerNodeNotation } from '../render/registry'
@@ -19,6 +20,21 @@ export * from './flow'
 export function registerSimpleSpaceNotations(): void {
   registerSimpleSpaceQuickEdit()
   registerDiagramHooks('SimpleSpaceDiagram', {
+    // Deleting a line frees the branches hanging on it: each stays a line from the point it starts at.
+    deleteViews(env, views) {
+      const gone = new Set(views.map((v) => v._id))
+      const layout = layoutOf(env)
+      const freed: Array<{ edge: EdgeView; start: Point }> = []
+      for (const id of layout.edges.keys()) {
+        const edge = env.engine.repository.get(id) as EdgeView | undefined
+        const parent = edge ? hangsOn(edge) : null
+        if (!edge || parent === null || !gone.has(parent) || gone.has(edge._id)) continue
+        const start = layout.edges.get(id)?.points[0]
+        if (start) freed.push({ edge, start })
+      }
+      if (freed.length > 0) env.engine.transact('Free Branches', (b) => freed.forEach(({ edge, start }) => b.set(edge, 'tailAnchor', freeAnchor(start))))
+      return [...views]
+    },
     infinite: true,
     arrowsNavigate: true,
     freeText: false,
