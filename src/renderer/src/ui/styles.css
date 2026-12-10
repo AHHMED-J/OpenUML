@@ -2509,6 +2509,10 @@ button.space-crumb:hover {
 .ou-quick-edit--in-place {
   caret-color: currentColor;
 }
+/* Long words with no spaces break inside the block, as the drawn text does. */
+.ou-quick-edit--in-place {
+  overflow-wrap: anywhere;
+}
 
 .space-shortcuts summary {
   cursor: pointer;

@@ -131,14 +131,22 @@ describe('blocks and connections', () => {
     expect(layout.edges.get(arrow._id)?.headEnd.style).toBe('solidArrow')
   })
 
-  it('wraps long text and grows the block to hold it', () => {
+  it('wraps long text inside the block, and the block keeps its size', () => {
     const { engine, diagram, block, repository } = setup()
     const a = block(diagram, 0, 0)
     engine.transact('Rename', (b) => b.set(a.model as Elem, 'name', Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ')))
     const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
     const node = layout.nodes.get(a._id)
-    expect((node?.data as BlockData).lines.length).toBeGreaterThan(1)
-    expect(node?.box.height).toBeGreaterThan(90)
+    const lines = (node?.data as BlockData).lines
+    expect(lines.length).toBeGreaterThan(1)
+    // Every line sits inside the block's width and height.
+    for (const line of lines) {
+      expect(line.box.left).toBeGreaterThanOrEqual(node?.box.left ?? 0)
+      expect(line.box.left + line.box.width).toBeLessThanOrEqual((node?.box.left ?? 0) + (node?.box.width ?? 0))
+    }
+    const bottom = Math.max(...lines.map((l) => l.box.top + l.box.height))
+    expect(bottom).toBeLessThanOrEqual((node?.box.top ?? 0) + (node?.box.height ?? 0))
+    expect(node?.box.height).toBe(90)
   })
 })
 

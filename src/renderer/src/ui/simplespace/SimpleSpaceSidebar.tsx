@@ -2,7 +2,9 @@
  * The one sidebar of a Simple Space: the tools, and the keys. The look of what is selected is in the top
  * bar (see `SpaceOptions`). Nothing else is shown (no Model Explorer, Properties or Documentation).
  */
+import { useRef } from 'react'
 import type React from 'react'
+import { getActiveEditor } from '../../diagram/editor/activeEditor'
 import { uiStore, sameTool, useUiStore } from '../uiStore'
 import { UiIcon, ToolIcon } from '../icons'
 import { palettesFor, SIMPLESPACE } from '../toolbox/palettes'
@@ -11,6 +13,41 @@ import { leaveSimpleSpace } from './useSimpleSpace'
 import { runCommand } from '../app/commands'
 import { useSelectedViews } from '../properties/useSelection'
 import { Cmd } from '../menus/commandIds'
+
+/** Adds a picture from a file, in the middle of the view (as a pasted one is). */
+function ImageTool(): React.JSX.Element {
+  const input = useRef<HTMLInputElement>(null)
+  const pick = (file: File | undefined): void => {
+    if (!file) return
+    const editor = getActiveEditor()
+    if (!editor || !editor.acceptsPictures()) return uiStore.getState().toast('Open a Simple Space to add a picture.')
+    editor.pasteImage(file)
+  }
+  return (
+    <>
+      <button className="tool-item" title="Add a picture from a file, in the middle of the view" onClick={() => input.current?.click()}>
+        <span className="tool-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <circle cx="9" cy="9.5" r="1.8" />
+            <path d="M4 18l5-5 4 4 2.5-2.5L20 18" />
+          </svg>
+        </span>
+        <span className="tool-label">Image</span>
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        hidden
+        onChange={(e) => {
+          pick(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+    </>
+  )
+}
 
 function Tools(): React.JSX.Element {
   const tool = useUiStore((s) => s.tool)
@@ -44,6 +81,7 @@ function Tools(): React.JSX.Element {
             </button>
           )
         })}
+        <ImageTool />
       </div>
     </section>
   )
