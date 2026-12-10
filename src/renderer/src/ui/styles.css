@@ -2600,3 +2600,7 @@ button.space-crumb:hover {
 .space-options textarea {
   width: 110px;
 }
+
+.space-zoom-block .button {
+  width: 100%;
+}

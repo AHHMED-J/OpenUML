@@ -8,6 +8,8 @@ import { UiIcon, ToolIcon } from '../icons'
 import { palettesFor, SIMPLESPACE } from '../toolbox/palettes'
 import { toolColor } from '../toolbox/toolColors'
 import { leaveSimpleSpace } from './useSimpleSpace'
+import { registry, runCommand } from '../app/commands'
+import { Cmd } from '../menus/commandIds'
 
 function Tools(): React.JSX.Element {
   const tool = useUiStore((s) => s.tool)
@@ -78,6 +80,11 @@ export function SimpleSpaceSidebar(): React.JSX.Element {
   return (
     <div className="space-sidebar">
       <Tools />
+      <div className="space-zoom-block">
+        <button className="button" title="Zoom to the zoom the selected block was made at, centered (Cmd+Alt+0)" disabled={!registry.isEnabled(Cmd.viewZoomToSelection)} onClick={() => runCommand(Cmd.viewZoomToSelection)}>
+          Zoom to block
+        </button>
+      </div>
       <Shortcuts />
       <button className="button space-leave" onClick={leaveSimpleSpace} title="Back to the full window with every panel">
         All diagrams
