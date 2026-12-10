@@ -130,4 +130,33 @@ describe('a block grows while its text is typed', () => {
     expect(body).toBeDefined()
     expect((body?.box.top ?? 0) - ((title?.box.top ?? 0) + (title?.box.height ?? 0))).toBeGreaterThanOrEqual(2)
   })
+
+  it('while the text fits, the block keeps its height and the text stays centered', () => {
+    const t = setup(320, 300)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', 'Hola')
+    const box = t.layout()?.box as Rect
+    expect(box.height).toBe(300)
+    const [title] = (t.layout()?.data as BlockData).lines
+    const above = (title?.box.top ?? 0) - box.top
+    const below = box.top + box.height - ((title?.box.top ?? 0) + (title?.box.height ?? 0))
+    // The centered content includes the line reserved for the paragraph, so the title sits one line above the middle: Enter then needs no move.
+    expect(below - above).toBeGreaterThan(0)
+    expect(below - above).toBeLessThanOrEqual(14)
+  })
+
+  it('the block grows downward only when the text no longer fits, and the text stays inside', () => {
+    const t = setup(320, 120)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', 'Hola')
+    expect((t.layout()?.box as Rect).height).toBe(120)
+    setLiveText(viewId, 'body', words(120))
+    const box = t.layout()?.box as Rect
+    expect(box.height).toBeGreaterThan(120)
+    expect(box.top).toBe(0)
+    const lines = (t.layout()?.data as BlockData).lines
+    expect(Math.max(...lines.map((l) => l.box.top + l.box.height))).toBeLessThanOrEqual(box.top + box.height)
+  })
 })

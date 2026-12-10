@@ -577,6 +577,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       const unchanged = text === current.text
       // The height the typed text needed (the view keeps it: it does not shrink back on the commit).
       const typed = growsWhileTyped(current.target) ? typedLayout.current?.nodes.get(current.viewId)?.box : undefined
+      const typedNodeRegions = typedLayout.current?.nodes.get(current.viewId)?.regions
       stopLive()
       typedLayout.current = null
       endLiveText(current.viewId)
@@ -595,6 +596,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       }
       setEditing(null)
       const target = current.target
+      // The regions of the text as it was typed (the committed layout does not have it yet).
+      const typedRegions = typed === undefined ? undefined : typedNodeRegions
       const view = repository.get(current.viewId) as View | undefined
       const classifierId = 'classifierId' in target ? target.classifierId : target.kind === 'name' && isKindOf(view?.model, 'UMLClassifier') ? view?.model?._id : undefined
       const classifier = classifierId ? repository.get(classifierId) : undefined
@@ -617,7 +620,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         })
         if (added.el) requestEdit(current.viewId, added.el._id)
       } else if (action === 'previous' || action === 'next') {
-        const regions = regionsInOrder(current.viewId)
+        const regions = typedRegions ?? regionsInOrder(current.viewId)
         const key = (t: EditTarget): string => ('elementId' in t ? t.elementId : t.viewId)
         const i = regions.findIndex((r) => key(r.target) === key(target))
         const next = regions[i + (action === 'next' ? 1 : -1)]
