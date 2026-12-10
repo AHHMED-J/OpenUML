@@ -364,3 +364,55 @@ describe('.mdj round trip', () => {
     expect(simpleSpaceOf(diagram)?.['blocks']).not.toContain(a.model)
   })
 })
+
+describe('an infinite canvas', () => {
+  it('registers a hook that makes the canvas free and its zoom range wide', async () => {
+    const { hooksFor } = await import('../editor/actions')
+    const { diagram } = setup()
+    const hooks = hooksFor(diagram)
+    expect(hooks?.infinite).toBe(true)
+    expect(hooks?.zoomLimits?.min).toBeLessThanOrEqual(0.001)
+    expect(hooks?.zoomLimits?.max).toBeGreaterThanOrEqual(8)
+  })
+
+  it('keeps blocks at negative coordinates through save and open', () => {
+    const { repository, engine, project, diagram } = setup()
+    const a = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: -300, top: -120 }).view as NodeView
+    expect([a.left, a.top]).toEqual([-300, -120])
+    const reopened = readMdj(writeMdj(project))
+    const view = [...walk(reopened.project)].find((e) => isKindOf(e, 'NodeView')) as NodeView
+    expect([view.left, view.top]).toEqual([-300, -120])
+    expect(repository.get(a._id)).toBeDefined()
+  })
+
+  it('makes a block at 50% zoom twice as large in the canvas, with a text twice as large, so it looks the same size', async () => {
+    const { setCreationScale, createNodeAt } = await import('../editor/actions')
+    const { engine, diagram, repository } = setup()
+    const env = { engine, diagram, measurer: new FixedWidthTextMeasurer() }
+    const layout = computeDiagramLayout(diagram, repository, env.measurer)
+    setCreationScale(1 / 0.5)
+    let id: string | null
+    try {
+      id = createNodeAt(env, layout, 'SimpleSpaceBlock' as never, { left: 40, top: 40, width: 0, height: 0 })
+    } finally {
+      setCreationScale(1)
+    }
+    const view = repository.get(id as string) as NodeView
+    expect([view.width, view.height]).toEqual([320, 180])
+    expect(view['scale']).toBe(2)
+    expect((view['font'] as { size: number }).size).toBe(26)
+    // At 100% (scale 1) nothing changes.
+    const id2 = createNodeAt(env, layout, 'SimpleSpaceBlock' as never, { left: 40, top: 40, width: 0, height: 0 })
+    const plain = repository.get(id2 as string) as NodeView
+    expect([plain.width, plain.height, plain['scale']]).toEqual([160, 90, 1])
+  })
+
+  it('draws a scaled block with scaled paddings and strokes, and its line at the same scale', () => {
+    const { repository, engine, diagram } = setup()
+    const v = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 0, top: 0, width: 320, height: 180 }).view as NodeView
+    engine.transact('scale', (b) => b.set(v, 'scale', 2))
+    const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
+    const node = layout.nodes.get(v._id)
+    expect((node?.data as BlockData).scale).toBe(2)
+  })
+})

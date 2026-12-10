@@ -113,6 +113,11 @@ export interface DiagramHooks {
    * `longCanvasExtent`) and a diagram opened without a zoom of its own fits its width.
    */
   longCanvas?: boolean
+  /**
+   * A canvas without edges (Simple Space): panned freely in every direction, with negative
+   * coordinates, and what the user creates has the same size on screen at any zoom.
+   */
+  infinite?: boolean
   /** A zoom range wider than the standard 10%-300% while this diagram type is on screen. */
   zoomLimits?: { readonly min: number; readonly max: number }
   /** Screen-only drawing over the diagram, inside the zoomed SVG group (never exported). */
@@ -203,17 +208,27 @@ export function previewLayout(env: DiagramEnv, change: () => void, previous?: Di
   }
 }
 
+/** Size of what is created, relative to the diagram: 1/zoom on an infinite canvas (so it looks the same at any zoom), else 1. */
+let creationScale = 1
+
+export function setCreationScale(scale: number): void {
+  creationScale = scale > 0 && Number.isFinite(scale) ? scale : 1
+}
+
 /**
  * Gives the views inserted by the steps from `from` on the editor's default font size, where
  * they took the default font.
  */
 function applyDefaultFontSize(b: OperationBuilder, env: DiagramEnv, from: number): void {
-  const size = env.defaultFontSize
-  if (size === undefined || size === DEFAULT_FONT.size || !(size > 0)) return
+  const scale = creationScale
+  const size = Math.round((env.defaultFontSize ?? DEFAULT_FONT.size) * scale * 100) / 100
+  if (size === DEFAULT_FONT.size || !(size > 0)) return
   const repo = env.engine.repository
   const visit = (el: Elem): void => {
     const font = el['font'] as Font | undefined
     if (isKindOf(el, 'View') && font && font.size === DEFAULT_FONT.size && fieldOf(el, 'font')) b.set(el, 'font', fontWith(font, { size }))
+    // Views that scale their sizes and strokes (Simple Space) are created at the zoom's scale.
+    if (scale !== 1 && isKindOf(el, 'View') && fieldOf(el, 'scale')) b.set(el, 'scale', scale)
     for (const child of childrenOf(el)) visit(child)
   }
   for (const step of b.steps.slice(from)) {
@@ -610,7 +625,7 @@ export function createNodeAt(env: DiagramEnv, layout: DiagramLayout, kind: NodeK
         diagram: env.diagram,
         left,
         top,
-        ...(click ? {} : { width: rect.width, height: rect.height }),
+        ...(click ? (creationScale !== 1 && spec.size ? { width: spec.size[0] * creationScale, height: spec.size[1] * creationScale } : {}) : { width: rect.width, height: rect.height }),
         ...(covered ? { covered } : {}),
         ...(container ? { container } : {}),
         ...(ownerTarget ? { owner: ownerTarget.owner } : {})

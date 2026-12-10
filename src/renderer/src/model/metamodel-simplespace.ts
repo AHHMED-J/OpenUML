@@ -4,7 +4,7 @@
  * to any depth. Registered by `metamodel.ts`. Names carry the `SimpleSpace` prefix so `.mdj` files
  * stay generic.
  */
-import { bool, objs, str, t, type TypeDef } from './metamodel-dsl'
+import { bool, objs, real, str, t, type TypeDef } from './metamodel-dsl'
 
 export const SIMPLESPACE_ENUMS: Record<string, readonly string[]> = {}
 
@@ -19,9 +19,10 @@ const SIMPLESPACE_MODEL_TYPES: TypeDef[] = [
 
 const SIMPLESPACE_VIEW_TYPES: TypeDef[] = [
   t('SimpleSpaceDiagram', 'Diagram'),
-  t('SimpleSpaceBlockView', 'NodeView'),
+  // `scale` sizes paddings, minimums and strokes: a view created at 50% zoom is drawn at 2 (so it looks as big as one created at 100%).
+  t('SimpleSpaceBlockView', 'NodeView', [real('scale', 1)]),
   // A pinned end is "x,y" as fractions of the block's box (empty = where the line meets the border).
-  t('SimpleSpaceConnectionView', 'UMLGeneralEdgeView', [str('tailAnchor', ''), str('headAnchor', '')])
+  t('SimpleSpaceConnectionView', 'UMLGeneralEdgeView', [str('tailAnchor', ''), str('headAnchor', ''), real('scale', 1)])
 ]
 
 export const SIMPLESPACE_TYPES: TypeDef[] = [...SIMPLESPACE_MODEL_TYPES, ...SIMPLESPACE_VIEW_TYPES]

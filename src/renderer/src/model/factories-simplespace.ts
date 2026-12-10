@@ -96,8 +96,8 @@ export function planSimpleSpaceBlock(req: NodeRequest): CreationPlan {
   const bounds: Bounds = {
     left: Math.round(req.left),
     top: Math.round(req.top),
-    width: Math.round(req.width ?? SIMPLESPACE_BLOCK_SIZE[0]),
-    height: Math.round(req.height ?? SIMPLESPACE_BLOCK_SIZE[1])
+    width: Math.max(1, Math.round(req.width ?? SIMPLESPACE_BLOCK_SIZE[0])),
+    height: Math.max(1, Math.round(req.height ?? SIMPLESPACE_BLOCK_SIZE[1]))
   }
   const name = req.name ?? nextName(listField(space, 'blocks'), 'Block ')
   const model = createElement('SimpleSpaceBlock', { name, ...(req.kind === 'SimpleSpaceSquareBlock' ? { square: true } : {}) })

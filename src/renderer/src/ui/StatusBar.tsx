@@ -2,6 +2,7 @@
  * Status bar: breadcrumb of the selected element (of the open diagram when the tab row is hidden and
  * nothing is selected), selection info, zoom (click for presets).
  */
+import { percentText } from './simplespace/SpaceControls'
 import type React from 'react'
 import { Idef0CommandIds } from '../diagram'
 import { typeDisplayName, type Elem } from '../model'
@@ -94,13 +95,13 @@ export function StatusBar(): React.JSX.Element {
         <button
           className="status-item status-button"
           title="Zoom presets"
-          aria-label={`Zoom ${Math.round(zoom * 100)}%`}
+          aria-label={`Zoom ${percentText(zoom * 100)}%`}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             uiStore.getState().openContextMenu({ x: r.left, y: r.top - 8 - 6 * 26, menu: 'zoom' })
           }}
         >
-          {Math.round(zoom * 100)}%
+          {percentText(zoom * 100)}%
         </button>
       ) : null}
     </footer>

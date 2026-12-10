@@ -19,7 +19,7 @@ export function SpaceControls(): React.JSX.Element {
   useProjectStore((s) => s.canUndo)
   useProjectStore((s) => s.canRedo)
   const activeId = useProjectStore((s) => s.activeDiagramId)
-  const percent = useUiStore((s) => Math.round((activeId ? (s.zoomByDiagram[activeId] ?? 1) : 1) * 100))
+  const percent = useUiStore((s) => percentText((activeId ? (s.zoomByDiagram[activeId] ?? 1) : 1) * 100))
   return (
     <div className="space-controls" role="toolbar" aria-label="Undo and zoom">
       <Button command={Cmd.editUndo} icon="undo" label="Undo" />
@@ -43,4 +43,10 @@ export function SpaceControls(): React.JSX.Element {
       </button>
     </div>
   )
+}
+
+/** 250 → "250", 5.5 → "5.5", 0.12 → "0.12": whole percents from 10, then enough decimals to tell the zoom apart. */
+export function percentText(percent: number): string {
+  if (percent >= 10) return String(Math.round(percent))
+  return String(Number(percent.toPrecision(2)))
 }

@@ -25,6 +25,8 @@ import {
   edgeAnchor,
   edgeHitCursor,
   gridLineSpacing,
+  infiniteLineSpacing,
+  scaledGrid,
   handleCursor,
   isRectilinearStyle,
   rectFromPoints,
@@ -53,6 +55,7 @@ import {
   createEdgeBetween,
   createEndpointMessage,
   createNodeAt,
+  setCreationScale,
   createTextAt,
   deleteViews,
   findDropContainer,
@@ -146,6 +149,9 @@ type Gesture =
   | { type: 'pan'; startClient: Point; scroll: Point }
 
 const DRAG_THRESHOLD = 3
+/** Margin kept around the content when an infinite canvas opens on it or fits it, in screen pixels. */
+const FIT_MARGIN = 40
+
 /** Duration of the zoom transition (none when the system asks for reduced motion). */
 const ZOOM_ANIMATION_MS = 160
 
@@ -224,7 +230,7 @@ function edgeMidBox(points: readonly Point[]): Rect {
 
 export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const { diagramId, tool, onToolUsed, zoom: targetZoom, onZoomChange, showGrid, snapToGrid, onNotify, defaultFontSize } = props
-  const grid = sanitizeGridSize(props.gridSize ?? GRID.size)
+  const baseGrid = sanitizeGridSize(props.gridSize ?? GRID.size)
   /** The zoom drawn: follows `targetZoom` with a short transition (see the zoom effect below). */
   const [zoom, setShownZoom] = useState(targetZoom)
   const engine = useProjectStore((s) => s.engine)
@@ -262,13 +268,37 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     [engine, diagram, measurer, defaultFontSize]
   )
 
+  // An infinite canvas (Simple Space) has no scrollbars: the view is panned freely, in any direction, and
+  // the snapping step follows the zoom so a block snaps by about the same amount on screen at any zoom.
+  const infinite = env ? hooksFor(env.diagram)?.infinite === true : false
+  const grid = infinite ? scaledGrid(baseGrid, targetZoom) : baseGrid
+  const [pan, setPan] = useState<Point>({ x: -40, y: -40 })
+  const panRef = useRef<Point>({ x: -40, y: -40 })
+
   // ---- Refs for event handlers (always current values).
   const scrollRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const spaceDown = useRef(false)
-  const live = useRef({ zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify })
-  live.current = { zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify }
+  const live = useRef({ zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite })
+  live.current = { zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite }
+  /** The view's offset in screen pixels: the scroll position, or the free pan of an infinite canvas. */
+  const getScroll = useCallback((): Point => {
+    if (live.current.infinite) return panRef.current
+    const el = scrollRef.current
+    return el ? { x: el.scrollLeft, y: el.scrollTop } : { x: 0, y: 0 }
+  }, [])
+  const setScroll = useCallback((x: number, y: number): void => {
+    if (live.current.infinite) {
+      panRef.current = { x, y }
+      setPan({ x, y })
+      return
+    }
+    const el = scrollRef.current
+    if (!el) return
+    el.scrollLeft = Math.max(0, x)
+    el.scrollTop = Math.max(0, y)
+  }, [])
   /** Reports why a gesture was refused (see `onNotify`). */
   const notify = useCallback((reason: string): void => live.current.onNotify?.(reason), [])
 
@@ -309,12 +339,28 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const longCanvas = env ? hooksFor(env.diagram)?.longCanvas === true : false
   const canvasHeight = (longCanvas ? longCanvasExtent : canvasExtent)(bounds ? bounds.top + bounds.height : 0, viewport.height, zoom)
 
+  // What is created on an infinite canvas looks the same size on screen at any zoom.
+  useEffect(() => {
+    setCreationScale(infinite ? Number((1 / targetZoom).toPrecision(3)) : 1)
+    return () => setCreationScale(1)
+  }, [infinite, targetZoom])
+
   // The zoom range of the diagram type (Simple Space zooms far in and out) holds while it is on screen.
   const limitsOf = env ? hooksFor(env.diagram)?.zoomLimits : undefined
   useLayoutEffect(() => {
     setZoomLimits(limitsOf)
     return () => setZoomLimits(undefined)
   }, [limitsOf])
+
+  // An infinite canvas opens on its content (once per diagram).
+  const panned = useRef<string | null>(null)
+  useEffect(() => {
+    if (!infinite || panned.current === diagramId || !layout) return
+    panned.current = diagramId
+    const b = layout.bounds
+    if (b) setScroll(b.left * live.current.zoom - FIT_MARGIN, b.top * live.current.zoom - FIT_MARGIN)
+    else setScroll(-FIT_MARGIN, -FIT_MARGIN)
+  }, [infinite, diagramId, layout, setScroll])
 
   // A long canvas (RAD) opened without a zoom of its own fits the width of its roles, once.
   const fitted = useRef(false)
@@ -335,7 +381,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     const svg = svgRef.current
     const r = svg?.getBoundingClientRect()
     const z = live.current.zoom
-    return r ? { x: (clientX - r.left) / z, y: (clientY - r.top) / z } : { x: 0, y: 0 }
+    const pan0 = live.current.infinite ? panRef.current : { x: 0, y: 0 }
+    return r ? { x: (clientX - r.left + pan0.x) / z, y: (clientY - r.top + pan0.y) / z } : { x: 0, y: 0 }
   }, [])
 
   const snapValue = useCallback((v: number): number => (live.current.snapToGrid ? snap(v, live.current.grid) : Math.round(v)), [])
@@ -350,11 +397,12 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       const z = live.current.zoom
       const target = clampZoom(next)
       if (!el || target === live.current.targetZoom) return
-      pendingScroll.current = { anchor: { x: (el.scrollLeft + screen.x) / z, y: (el.scrollTop + screen.y) / z }, screen }
+      const at = getScroll()
+      pendingScroll.current = { anchor: { x: (at.x + screen.x) / z, y: (at.y + screen.y) / z }, screen }
       zoomImmediately.current = !animate
       onZoomChange(target)
     },
-    [onZoomChange]
+    [onZoomChange, getScroll]
   )
 
   // Zoom transition: the drawn zoom eases toward the target; a new target restarts from where it is.
@@ -379,13 +427,11 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   // Keeps the anchored point under the same screen point on every frame of the transition.
   useLayoutEffect(() => {
-    const el = scrollRef.current
     const p = pendingScroll.current
-    if (!el || !p) return
+    if (!p) return
     if (zoom === live.current.targetZoom) pendingScroll.current = null
-    el.scrollLeft = Math.max(0, p.anchor.x * zoom - p.screen.x)
-    el.scrollTop = Math.max(0, p.anchor.y * zoom - p.screen.y)
-  }, [zoom])
+    setScroll(p.anchor.x * zoom - p.screen.x, p.anchor.y * zoom - p.screen.y)
+  }, [zoom, setScroll])
 
   // Scrolls a view revealed from elsewhere (Model Explorer, Select in Diagram) into view.
   useLayoutEffect(() => {
@@ -402,18 +448,26 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     const top = box.top * z
     const right = (box.left + box.width) * z
     const bottom = (box.top + box.height) * z
-    const visible = left >= el.scrollLeft && top >= el.scrollTop && right <= el.scrollLeft + el.clientWidth && bottom <= el.scrollTop + el.clientHeight
+    const at = getScroll()
+    const visible = left >= at.x && top >= at.y && right <= at.x + el.clientWidth && bottom <= at.y + el.clientHeight
     if (visible) return
-    el.scrollLeft = Math.max(0, (left + right) / 2 - el.clientWidth / 2)
-    el.scrollTop = Math.max(0, (top + bottom) / 2 - el.clientHeight / 2)
-  }, [layout, selectedViewIds, zoom])
+    setScroll((left + right) / 2 - el.clientWidth / 2, (top + bottom) / 2 - el.clientHeight / 2)
+  }, [layout, selectedViewIds, zoom, getScroll, setScroll])
 
   // Ctrl/Cmd + wheel zoom around the cursor (non-passive listener so the page does not zoom/scroll).
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
     const onWheel = (e: WheelEvent): void => {
-      if (!e.ctrlKey && !e.metaKey) return
+      if (!e.ctrlKey && !e.metaKey) {
+        // An infinite canvas has no scrollbars: the wheel and the trackpad pan it.
+        if (live.current.infinite) {
+          e.preventDefault()
+          const at = getScroll()
+          setScroll(at.x + e.deltaX, at.y + e.deltaY)
+        }
+        return
+      }
       e.preventDefault()
       const rect = el.getBoundingClientRect()
       // From the target, so quick wheel steps accumulate while the transition runs.
@@ -425,7 +479,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [zoomAround])
+  }, [zoomAround, getScroll, setScroll])
 
   // ---- Quick edit.
   const openRegion = useCallback((viewId: string, region: EditRegion) => {
@@ -530,7 +584,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       viewportCenter() {
         const el = scrollRef.current
         const z = live.current.zoom
-        return el ? { x: (el.scrollLeft + el.clientWidth / 2) / z, y: (el.scrollTop + el.clientHeight / 2) / z } : { x: 200, y: 200 }
+        const at = getScroll()
+        return el ? { x: (at.x + el.clientWidth / 2) / z, y: (at.y + el.clientHeight / 2) / z } : { x: 200, y: 200 }
       },
       zoomKeepingCenter(next: number) {
         const el = scrollRef.current
@@ -540,6 +595,14 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         const el = scrollRef.current
         const b = live.current.layout?.bounds
         if (!el || !b) return
+        if (live.current.infinite) {
+          // Fit the content, wherever it is, with a margin around it.
+          const z = clampZoom(Math.min(1, (el.clientWidth - 2 * FIT_MARGIN) / Math.max(1, b.width), (el.clientHeight - 2 * FIT_MARGIN) / Math.max(1, b.height)))
+          pendingScroll.current = { anchor: { x: b.left - FIT_MARGIN / z, y: b.top - FIT_MARGIN / z }, screen: { x: 0, y: 0 } }
+          if (z === live.current.targetZoom) setScroll(b.left * z - FIT_MARGIN, b.top * z - FIT_MARGIN)
+          else onZoomChange(z)
+          return
+        }
         const z = clampZoom(Math.min(1, (el.clientWidth - 20) / (b.left + b.width + CANVAS_FIT_PADDING), (el.clientHeight - 20) / (b.top + b.height + CANVAS_FIT_PADDING)))
         pendingScroll.current = { anchor: { x: 0, y: 0 }, screen: { x: 0, y: 0 } }
         if (z === live.current.targetZoom) {
@@ -554,7 +617,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         scrollRef.current?.focus({ preventScroll: true })
       }
     }),
-    [diagramId, zoomAround, onZoomChange, openQuickEdit]
+    [diagramId, zoomAround, onZoomChange, openQuickEdit, getScroll, setScroll]
   )
 
   useEffect(() => {
@@ -637,7 +700,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     // Pan: middle button, Space+drag, or Mod+drag on empty canvas.
     const hit = hitTestDiagram(l, p, { selected: sel, zoom: z })
     if (e.button === 1 || (e.button === 0 && (spaceDown.current || (mod && !hit && !t)))) {
-      if (el) gesture.current = { type: 'pan', startClient: { x: e.clientX, y: e.clientY }, scroll: { x: el.scrollLeft, y: el.scrollTop } }
+      if (el) gesture.current = { type: 'pan', startClient: { x: e.clientX, y: e.clientY }, scroll: getScroll() }
       e.currentTarget.setPointerCapture(e.pointerId)
       e.preventDefault()
       return
@@ -854,11 +917,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     if (!l || !en) return
     switch (g.type) {
       case 'pan': {
-        const el = scrollRef.current
-        if (el) {
-          el.scrollLeft = g.scroll.x - (e.clientX - g.startClient.x)
-          el.scrollTop = g.scroll.y - (e.clientY - g.startClient.y)
-        }
+        setScroll(g.scroll.x - (e.clientX - g.startClient.x), g.scroll.y - (e.clientY - g.startClient.y))
         return
       }
       case 'click':
@@ -1232,7 +1291,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const width = canvasWidth * zoom
   const height = canvasHeight * zoom
   const { SvgOverlay, HtmlOverlay } = (env && hooksFor(env.diagram)) || {}
-  const lineSpacing = gridLineSpacing(grid)
+  const lineSpacing = infinite ? infiniteLineSpacing(zoom) : gridLineSpacing(grid)
   const effectiveCursor = gesture.current?.type === 'pan' ? 'grabbing' : tool ? 'crosshair' : cursor
 
   const palette = canvasPalette(props.canvas ?? 'light')
@@ -1249,13 +1308,13 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         onFocus={() => setActiveEditor(handle)}
         // The Space key-up is lost when the focus leaves (another app, a panel): stop panning then.
         onBlur={releaseSpace}
-        style={{ position: 'relative', overflow: 'auto', width: '100%', height: '100%', outline: 'none', background: palette.background }}
+        style={{ position: 'relative', overflow: infinite ? 'hidden' : 'auto', width: '100%', height: '100%', outline: 'none', background: palette.background }}
       >
-        <div style={{ position: 'relative', width, height }}>
+        <div style={{ position: 'relative', width: infinite ? viewport.width : width, height: infinite ? viewport.height : height }}>
           <svg
             ref={svgRef}
-            width={width}
-            height={height}
+            width={infinite ? viewport.width : width}
+            height={infinite ? viewport.height : height}
             style={{ display: 'block', cursor: effectiveCursor, userSelect: 'none' }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -1263,7 +1322,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
             onPointerCancel={(e) => finishGesture(e, true)}
             onDoubleClick={onDoubleClick}
           >
-            <g transform={`scale(${zoom})`}>
+            <g transform={infinite ? `scale(${zoom}) translate(${-pan.x / zoom} ${-pan.y / zoom})` : `scale(${zoom})`}>
               {showGrid && (
                 <>
                   <defs>
@@ -1276,7 +1335,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
                       />
                     </pattern>
                   </defs>
-                  <rect x={0} y={0} width={canvasWidth} height={canvasHeight} fill={`url(#${gridId})`} pointerEvents="none" />
+                  <rect x={infinite ? pan.x / zoom : 0} y={infinite ? pan.y / zoom : 0} width={infinite ? viewport.width / zoom : canvasWidth} height={infinite ? viewport.height / zoom : canvasHeight} fill={`url(#${gridId})`} pointerEvents="none" />
                 </>
               )}
               <DiagramContent layout={liveLayout ?? layout} />
@@ -1286,8 +1345,10 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
               {SvgOverlay && env && <SvgOverlay env={env} layout={liveLayout ?? layout} zoom={zoom} notify={notify} />}
             </g>
           </svg>
-          {editing && <QuickEditor key={`${editing.viewId}:${JSON.stringify(editing.target)}`} state={editing} zoom={zoom} onCommit={commitEdit} onCancel={cancelEdit} />}
-          {HtmlOverlay && env && <HtmlOverlay env={env} layout={layout} zoom={zoom} notify={notify} />}
+          <div style={infinite ? { position: 'absolute', left: -pan.x, top: -pan.y } : undefined}>
+            {editing && <QuickEditor key={`${editing.viewId}:${JSON.stringify(editing.target)}`} state={editing} zoom={zoom} onCommit={commitEdit} onCancel={cancelEdit} />}
+            {HtmlOverlay && env && <HtmlOverlay env={env} layout={layout} zoom={zoom} notify={notify} />}
+          </div>
         </div>
       </div>
     </CanvasContext.Provider>

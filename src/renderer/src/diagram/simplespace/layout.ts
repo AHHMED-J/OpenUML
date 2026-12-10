@@ -17,17 +17,31 @@ export interface BlockData {
   readonly image?: { readonly href: string; readonly box: Rect }
   /** Blocks inside this one (shown as a small badge). */
   readonly inside: number
+  /** Size factor of strokes, corners and the badge. */
+  readonly scale: number
 }
 
-const PAD = 12
-const GAP = 6
-const MIN = { width: 80, height: 44 }
+/** The `scale` of a Simple Space view (1 = a block made at 100% zoom). */
+export function scaleOf(view: { readonly [key: string]: unknown }): number {
+  const k = view['scale']
+  return typeof k === 'number' && k > 0 && Number.isFinite(k) ? k : 1
+}
+
+const BASE_PAD = 12
+const BASE_GAP = 6
+const BASE_MIN = { width: 80, height: 44 }
 /** Height a picture takes: a share of the block, at least this much. */
-const IMAGE_MIN = 60
+const BASE_IMAGE_MIN = 60
 const IMAGE_SHARE = 0.55
 
 export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<BlockData> {
   const style = styleOf(view)
+  /** Paddings, minimums and strokes scale with the block (blocks made when zoomed out or in are the same size on screen). */
+  const k = scaleOf(view)
+  const PAD = BASE_PAD * k
+  const GAP = BASE_GAP * k
+  const MIN = { width: BASE_MIN.width * k, height: BASE_MIN.height * k }
+  const IMAGE_MIN = BASE_IMAGE_MIN * k
   const model = view.model
   const title = typeof model?.['name'] === 'string' ? (model['name'] as string) : ''
   const body = typeof model?.['body'] === 'string' ? (model['body'] as string) : ''
@@ -37,7 +51,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   const titleFont = withFontStyle(style.font, true, false)
   const lineHeight = Math.max(1, ctx.measurer.measure('Ag', style.font).height)
   const titleHeight = Math.max(1, ctx.measurer.measure('Ag', titleFont).height)
-  const rows = (text: string, width: number, font: typeof style.font): string[] => (text === '' ? [] : wrapText(text, Math.max(10, width - PAD * 2), font, ctx.measurer))
+  const rows = (text: string, width: number, font: typeof style.font): string[] => (text === '' ? [] : wrapText(text, Math.max(10 * k, width - PAD * 2), font, ctx.measurer))
   /** Both blocks of text with their rows, for a block `width` wide. */
   const content = (width: number): { t: string[]; b: string[]; height: number } => {
     const t = rows(title, width, titleFont)
@@ -75,7 +89,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       place(c.t, titleFont, titleHeight)
       if (c.t.length > 0 && c.b.length > 0) y += GAP
       place(c.b, style.font, lineHeight)
-      return { lines, square, inside, ...(picture && s.image ? { image: { href: picture, box: s.image } } : {}) }
+      return { lines, square, inside, scale: k, ...(picture && s.image ? { image: { href: picture, box: s.image } } : {}) }
     },
     regions: (box): EditRegion[] => {
       if (!model) return []

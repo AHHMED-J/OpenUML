@@ -10,6 +10,8 @@ import {
   setZoomLimits,
   exportBounds,
   gridLineSpacing,
+  infiniteLineSpacing,
+  scaledGrid,
   sanitizeGridSize,
   snap,
   snapPoint,
@@ -126,5 +128,33 @@ describe('zoom limits of a diagram type', () => {
     expect(stepZoom(1, -2)).toBe(0.64)
     setZoomLimits(undefined)
     expect(stepZoom(1, 1)).toBe(1.1)
+  })
+})
+
+describe('infinite canvas helpers', () => {
+  it('snaps by about 8 screen pixels at any zoom, never below 2 units', () => {
+    expect(scaledGrid(8, 1)).toBe(8)
+    expect(scaledGrid(8, 0.5)).toBe(16)
+    expect(scaledGrid(8, 2)).toBe(4)
+    expect(scaledGrid(8, 8)).toBe(2)
+    expect(scaledGrid(8, 0.001)).toBe(8192)
+  })
+
+  it('draws grid lines at least ~32 pixels apart, in 1-2-5 steps', () => {
+    expect(infiniteLineSpacing(1)).toBe(50)
+    expect(infiniteLineSpacing(0.01)).toBe(5000)
+    expect(infiniteLineSpacing(4)).toBe(10)
+    for (const z of [0.001, 0.03, 0.5, 1, 3, 8]) expect(infiniteLineSpacing(z) * z).toBeGreaterThanOrEqual(32 - 1e-9)
+  })
+
+  it('keeps four significant digits of a very low zoom', () => {
+    setZoomLimits({ min: 0.001, max: 8 })
+    try {
+      expect(clampZoom(0.00123456)).toBe(0.001235)
+      expect(clampZoom(0.0001)).toBe(0.001)
+      expect(stepZoom(0.001, 1)).toBe(0.00125)
+    } finally {
+      setZoomLimits(undefined)
+    }
   })
 })

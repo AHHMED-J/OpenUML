@@ -168,7 +168,7 @@ export function DiagramArea(): React.JSX.Element {
               zoom={zoom}
               onZoomChange={(z) => uiStore.getState().setZoom(activeId, z)}
               // Zoomed far out the grid is only noise.
-              showGrid={showGrid && !(simple && zoom < 0.25)}
+              showGrid={showGrid}
               snapToGrid={snapToGrid}
               gridSize={gridSize}
               defaultFontSize={defaultFontSize}

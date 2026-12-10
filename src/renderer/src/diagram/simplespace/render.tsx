@@ -1,7 +1,8 @@
 /** SVG of a Simple Space block: rounded or square rectangle, its text, and a badge counting the blocks inside. */
 import type React from 'react'
-import { roundedRectPath } from '../core'
-import type { NodeLayout } from '../layout/types'
+import { edgeEndShapes, edgePath, endShapePath, roundedRectPath } from '../core'
+import type { EdgeLayout, NodeLayout } from '../layout/types'
+import type { EdgeRendererProps } from '../render/registry'
 import { SvgLines } from '../render/primitives'
 import type { BlockData } from './layout'
 
@@ -11,14 +12,38 @@ export function BlockNode({ layout }: { layout: NodeLayout<BlockData> }): React.
   const { box, data, style } = layout
   return (
     <g>
-      <path d={roundedRectPath(box, data.square ? 0 : RADIUS)} fill={style.fillColor} stroke={style.lineColor} strokeWidth={1.5} />
+      <path d={roundedRectPath(box, data.square ? 0 : RADIUS * data.scale)} fill={style.fillColor} stroke={style.lineColor} strokeWidth={1.5 * data.scale} />
       {data.image ? <image href={data.image.href} x={data.image.box.left} y={data.image.box.top} width={data.image.box.width} height={data.image.box.height} preserveAspectRatio="xMidYMid meet" /> : null}
       <SvgLines lines={data.lines} color={style.fontColor} />
       {data.inside > 0 ? (
-        <text x={box.left + box.width - 8} y={box.top + box.height - 7} textAnchor="end" fontSize={11} fill={style.fontColor} opacity={0.6}>
+        <text x={box.left + box.width - 8 * data.scale} y={box.top + box.height - 7 * data.scale} textAnchor="end" fontSize={11 * data.scale} fill={style.fontColor} opacity={0.6}>
           {`▸ ${data.inside}`}
         </text>
       ) : null}
+    </g>
+  )
+}
+
+/** A connection: its line and end marks drawn at the size of the view's `scale` (the line and the arrowhead keep their look at any zoom). */
+export function ConnectionLine({ layout }: EdgeRendererProps<{ scale: number }>): React.JSX.Element | null {
+  const { points, style } = layout as EdgeLayout<{ scale: number }>
+  if (points.length < 2) return null
+  const k = layout.data.scale
+  const ends = edgeEndShapes(points, layout.tailEnd, layout.headEnd)
+  const marks = (tip: { x: number; y: number }, shapes: ReturnType<typeof edgeEndShapes>['head']): React.JSX.Element => (
+    <g transform={`translate(${tip.x} ${tip.y}) scale(${k}) translate(${-tip.x} ${-tip.y})`}>
+      {shapes.map((shape, i) => (
+        <path key={i} d={endShapePath(shape)} fill={shape.type === 'polyline' || shape.fill === 'none' ? 'none' : style.lineColor} stroke={style.lineColor} strokeWidth={1} strokeLinejoin="miter" />
+      ))}
+    </g>
+  )
+  const first = points[0] as { x: number; y: number }
+  const last = points[points.length - 1] as { x: number; y: number }
+  return (
+    <g>
+      <path d={edgePath(points, layout.lineStyle)} fill="none" stroke={style.lineColor} strokeWidth={k} />
+      {marks(first, ends.tail)}
+      {marks(last, ends.head)}
     </g>
   )
 }

@@ -65,6 +65,8 @@ export function setZoomLimits(next: ZoomLimits | undefined): void {
 export function clampZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return ZOOM.default
   const clamped = Math.min(limits.max, Math.max(limits.min, zoom))
+  // A wide range keeps four significant digits (0.0123 stays 0.0123); the standard one rounds to thousandths.
+  if (limits !== DEFAULT_LIMITS) return Number(clamped.toPrecision(4))
   return Math.round(clamped * 1000) / 1000
 }
 
@@ -147,3 +149,20 @@ export function fitWidthZoom(contentEnd: number, viewportPx: number, minZoom = 0
  * stop being comfortable to read.
  */
 export const LONG_CANVAS_MIN_OPEN_ZOOM = 0.8
+
+/**
+ * Snapping step of an infinite canvas: a power of two that is about `base` pixels on screen at
+ * `zoom` (so 8 at 100%, 16 at 50%, 4 at 200%), never below 2 units.
+ */
+export function scaledGrid(base: number, zoom: number): number {
+  if (!(zoom > 0)) return base
+  return Math.max(2, 2 ** Math.round(Math.log2(base / zoom)))
+}
+
+/** Distance between grid lines of an infinite canvas: 1, 2 or 5 times a power of ten, at least ~32 screen pixels. */
+export function infiniteLineSpacing(zoom: number): number {
+  const raw = 32 / Math.max(zoom, 1e-9)
+  const pow = 10 ** Math.floor(Math.log10(raw))
+  const m = raw / pow
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * pow
+}

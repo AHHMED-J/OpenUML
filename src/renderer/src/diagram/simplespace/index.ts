@@ -7,18 +7,19 @@ import { registerDiagramHooks } from '../editor/actions'
 import { reconnectConnection, routeConnection } from './connections'
 import { buildEdgeLayout } from '../layout/edges'
 import { registerEdgeNotation, registerNodeNotation } from '../render/registry'
-import { layoutBlock } from './layout'
+import { layoutBlock, scaleOf } from './layout'
 import { openTargetOf } from './navigation'
 import { registerSimpleSpaceQuickEdit } from './quickEdit'
-import { BlockNode } from './render'
+import { BlockNode, ConnectionLine } from './render'
 
 export * from './navigation'
 
 export function registerSimpleSpaceNotations(): void {
   registerSimpleSpaceQuickEdit()
-  registerDiagramHooks('SimpleSpaceDiagram', { longCanvas: true, zoomLimits: { min: 0.02, max: 8 }, reconnect: reconnectConnection, liveReconnect: true })
+  registerDiagramHooks('SimpleSpaceDiagram', { infinite: true, zoomLimits: { min: 0.001, max: 100 }, reconnect: reconnectConnection, liveReconnect: true })
   registerNodeNotation('SimpleSpaceBlockView', { layout: layoutBlock, Render: BlockNode, openTarget: openTargetOf })
   registerEdgeNotation('SimpleSpaceConnectionView', {
+    Render: ConnectionLine,
     connectKind: 'SimpleSpaceConnection',
     layout(edge, ctx) {
       const arrow = edge.model?.['showArrow'] !== false
@@ -30,7 +31,8 @@ export function registerSimpleSpaceNotations(): void {
           labels: [],
           routed: routeConnection(edge, ctx)
         }),
-        nameless: true
+        nameless: true,
+        data: { scale: scaleOf(edge) }
       }
     }
   })

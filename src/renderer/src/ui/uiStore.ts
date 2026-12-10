@@ -5,7 +5,7 @@
  */
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
-import { GRID, sanitizeGridSize, ZOOM, zoomLimits } from '../diagram'
+import { clampZoom, GRID, sanitizeGridSize } from '../diagram'
 import {
   areaOf,
   describePosition,
@@ -291,12 +291,6 @@ export interface UiState {
   setKeybindings(keybindings: KeybindingOverrides): void
 }
 
-/** Clamps a stored zoom to the diagram module's range, rounded to whole percents. */
-function clampZoom(zoom: number): number {
-  if (!Number.isFinite(zoom)) return ZOOM.default
-  const { min, max } = zoomLimits()
-  return Math.round(Math.min(max, Math.max(min, zoom)) * 1000) / 1000
-}
 
 interface PersistedLayout {
   panels?: Partial<Record<PanelId, PanelState>>
