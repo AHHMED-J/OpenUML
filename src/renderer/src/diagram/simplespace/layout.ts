@@ -157,19 +157,19 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       // An empty block offers its title; a block with a paragraph only edits that paragraph.
       if (titleRows > 0 || c.body.length === 0) {
         const h = Math.max(titleHeight, titleRows * titleHeight)
-        regions.push({ box: { left, top: titleRows > 0 ? top : s.textTop + (s.textRoom - h) / 2, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: tFont, inPlace, enterNext: true })
+        regions.push({ box: { left, top: titleRows > 0 ? top : s.textTop + (s.textRoom - h) / 2, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: tFont, inPlace, enterNext: true, lineHeight: titleHeight })
       }
       if (c.body.length > 0) {
         const bodyTop = top + titleRows * titleHeight + c.gap
-        regions.push({ box: { left, top: bodyTop, width, height: c.body.length * lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: bFont, multiline: true, inPlace })
+        regions.push({ box: { left, top: bodyTop, width, height: c.body.length * lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: bFont, multiline: true, inPlace, lineHeight })
       } else if (title === '') {
         // No title and no paragraph yet: Enter on the (empty) title moves on to the paragraph, in the same place.
         const first = regions[0]
-        if (first) regions.push({ box: first.box, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: bFont, multiline: true, inPlace })
+        if (first) regions.push({ box: first.box, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: bFont, multiline: true, inPlace, lineHeight })
       } else if (titleRows > 0) {
         // A title without a paragraph: one empty line under it, where the paragraph is written (no layout change).
         const bodyTop = top + titleRows * titleHeight + c.gap
-        regions.push({ box: { left, top: bodyTop, width, height: lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: bFont, multiline: true, inPlace })
+        regions.push({ box: { left, top: bodyTop, width, height: lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: bFont, multiline: true, inPlace, lineHeight })
       }
       return regions
     }

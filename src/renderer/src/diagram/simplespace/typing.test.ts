@@ -159,4 +159,26 @@ describe('a block grows while its text is typed', () => {
     const lines = (t.layout()?.data as BlockData).lines
     expect(Math.max(...lines.map((l) => l.box.top + l.box.height))).toBeLessThanOrEqual(box.top + box.height)
   })
+
+  it('title and a 40-character word in a small block: no line leaves the block, and the editor draws the layout lines', () => {
+    const t = setup(120, 60)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', 'hola')
+    setLiveText(viewId, 'body', 'a'.repeat(40))
+    const node = t.layout()
+    const box = node?.box as Rect
+    const lines = (node?.data as BlockData).lines
+    for (const l of lines) {
+      expect(l.box.top).toBeGreaterThanOrEqual(box.top)
+      expect(l.box.top + l.box.height).toBeLessThanOrEqual(box.top + box.height)
+    }
+    const body = node?.regions.find((r) => 'field' in r.target && r.target.field === 'body')
+    expect(body).toBeDefined()
+    const bodyLines = lines.filter((l) => l.text.startsWith('a'))
+    expect(bodyLines.length).toBeGreaterThan(0)
+    // The editor's line height is the drawn line height: its box holds exactly the drawn lines.
+    expect(body?.lineHeight).toBe(bodyLines[0]?.box.height)
+    expect(body?.box.height).toBe(bodyLines.length * (body?.lineHeight ?? 0))
+  })
 })

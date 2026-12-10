@@ -54,6 +54,11 @@ export interface EditRegion {
   readonly inPlace?: { readonly color: string; readonly background?: string }
   /** Enter confirms and opens the next region of the view (Simple Space: title → paragraph). */
   readonly enterNext?: boolean
+  /**
+   * Height of one line of the text in `box`, as the layout draws it. An in-place editor uses it as its line
+   * height, so its lines are the drawn lines (a different one makes the typed text scroll out of the box).
+   */
+  readonly lineHeight?: number
 }
 
 /** One line of text placed in a box. */

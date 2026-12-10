@@ -505,7 +505,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       const own = (repository.get(viewId) as unknown as { font?: { size?: number } } | undefined)?.font?.size
       freezeTextSize(viewId, typeof own === 'number' ? own : DEFAULT_FONT.size)
     }
-    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}), ...(region.enterNext ? { enterNext: true } : {}) })
+    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}), ...(region.enterNext ? { enterNext: true } : {}), ...(region.lineHeight ? { lineHeight: region.lineHeight } : {}) })
   }, [])
 
   const openQuickEdit = useCallback(

@@ -22,6 +22,8 @@ export interface QuickEditState {
   readonly inPlace?: { readonly color: string; readonly background?: string }
   /** Enter confirms and opens the next region of the view (see `EditRegion.enterNext`). */
   readonly enterNext?: boolean
+  /** Line height of the text as the layout draws it (see `EditRegion.lineHeight`). */
+  readonly lineHeight?: number
 }
 
 export type QuickEditAction = 'commit' | 'add-item' | 'add-operation' | 'previous' | 'next'
@@ -131,7 +133,8 @@ export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: Q
     outline: 'none',
     borderRadius: 2,
     boxShadow: inPlace ? 'none' : '0 2px 8px rgba(0,0,0,0.25)',
-    ...(inPlace ? { textAlign: 'center' as const, overflow: 'hidden', lineHeight: `${lineHeight * 1.2}px` } : {}),
+    // In place, the lines are the drawn lines: the editor cannot be taller or shorter than its box (no scroll that hides the first line).
+    ...(inPlace ? { textAlign: 'center' as const, overflow: 'hidden', lineHeight: `${(state.lineHeight ?? font.size) * zoom}px` } : {}),
     zIndex: 10,
     resize: 'none'
   }
