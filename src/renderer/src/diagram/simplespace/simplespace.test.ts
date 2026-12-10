@@ -494,3 +494,53 @@ describe('text on resize', () => {
     expect(resize(stretch, from, { width: 320, height: 90 })).toBe(13)
   })
 })
+
+describe('pictures on the canvas', () => {
+  const PNG = 'data:image/webp;base64,UklGRg=='
+
+  it('adds a bare picture block of the same size on screen at any zoom, one undo step, kept in the file', async () => {
+    const { addPictureAt, PICTURE_SCREEN_WIDTH } = await import('./picture')
+    const { setCreationScale } = await import('../editor/actions')
+    const { engine, diagram, repository, project } = setup()
+    const measurer = new FixedWidthTextMeasurer()
+    const env = { engine, diagram, measurer }
+    const natural = { width: 400, height: 200 }
+
+    setCreationScale(1)
+    const id100 = addPictureAt(env, computeDiagramLayout(diagram, repository, measurer), PNG, { x: 500, y: 400 }, natural)
+    const v100 = repository.get(id100 as string) as NodeView
+    expect([v100.width, v100.height]).toEqual([PICTURE_SCREEN_WIDTH, 120])
+    expect(v100.model?.['bare']).toBe(true)
+    expect(v100.model?.['image']).toBe(PNG)
+
+    // At 50% zoom (creation scale 2) the same picture is twice as large in the canvas, the same on screen.
+    setCreationScale(2)
+    const id50 = addPictureAt(env, computeDiagramLayout(diagram, repository, measurer), PNG, { x: 900, y: 400 }, natural)
+    setCreationScale(1)
+    const v50 = repository.get(id50 as string) as NodeView
+    expect(v50.width * 0.5).toBe(PICTURE_SCREEN_WIDTH)
+
+    // Undo removes the picture in one step.
+    const before = repository.get(id50 as string)
+    expect(before).toBeDefined()
+    engine.undo()
+    expect(repository.get(id50 as string)).toBeUndefined()
+
+    // A bare picture is drawn as the picture only: no text, no region to edit.
+    const layout = computeDiagramLayout(diagram, repository, measurer)
+    expect((layout.nodes.get(id100 as string)?.data as BlockData).bare).toBe(true)
+    expect(layout.nodes.get(id100 as string)?.regions).toEqual([])
+
+    // It is saved in the file with the picture inside it, and comes back as a picture.
+    const back = readMdj(writeMdj(project)).project
+    const pic = [...walk(back)].find((e) => isKindOf(e, 'SimpleSpaceBlock') && e['bare'] === true) as Elem | undefined
+    expect(pic?.['image']).toBe(PNG)
+  })
+
+  it('refuses something that is not a picture', async () => {
+    const { addPictureAt } = await import('./picture')
+    const { engine, diagram, repository } = setup()
+    const measurer = new FixedWidthTextMeasurer()
+    expect(addPictureAt({ engine, diagram, measurer }, computeDiagramLayout(diagram, repository, measurer), 'https://example.com/a.png', { x: 0, y: 0 }, { width: 1, height: 1 })).toBeNull()
+  })
+})

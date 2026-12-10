@@ -90,7 +90,9 @@ describe('paste command', () => {
     expect(copySelection()).toBe(true)
     // Paste with the viewport centered inside role B.
     setActiveEditor({ diagramId: diagram._id, viewportCenter: () => ({ x: 400, y: 200 }), fitToWindow: () => undefined, zoomKeepingCenter: () => undefined,
-    zoomToView: () => undefined, openQuickEdit: () => undefined, focus: () => undefined })
+    zoomToView: () => undefined,
+    acceptsPictures: () => false,
+    pasteImage: () => undefined, openQuickEdit: () => undefined, focus: () => undefined })
     try {
       const [id] = await pasteClipboard()
       const pasted = projectStore.getState().repository.get(id as string) as View

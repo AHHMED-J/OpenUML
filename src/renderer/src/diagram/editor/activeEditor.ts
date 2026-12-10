@@ -18,6 +18,10 @@ export interface EditorHandle {
   openQuickEdit(viewId: string): void
   /** Moves keyboard focus to the canvas. */
   focus(): void
+  /** Whether this diagram takes pictures (pasted or dropped). */
+  acceptsPictures(): boolean
+  /** Places a picture from the clipboard in the middle of the visible area. */
+  pasteImage(file: Blob): void
 }
 
 let active: EditorHandle | null = null

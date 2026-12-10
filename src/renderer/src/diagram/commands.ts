@@ -174,9 +174,31 @@ function pasteInto(diagram: Diagram, name: string, paste: () => string[]): strin
 }
 
 /** Pastes the clipboard into the active diagram, centered in its viewport. */
+/** The picture on the system clipboard (a copied image), or null. */
+async function clipboardPicture(): Promise<Blob | null> {
+  try {
+    for (const item of (await globalThis.navigator?.clipboard?.read()) ?? []) {
+      const type = item.types.find((t) => t.startsWith('image/'))
+      if (type) return await item.getType(type)
+    }
+  } catch {
+    // The clipboard cannot be read (or holds no picture): the views are pasted instead.
+  }
+  return null
+}
+
 export async function pasteClipboard(): Promise<string[]> {
   const diagram = currentDiagram()
   if (!diagram) return []
+  // A copied picture goes onto a diagram that takes pictures (Simple Space); the views on the clipboard are kept otherwise.
+  const editor = getActiveEditor(diagram._id)
+  if (editor?.acceptsPictures()) {
+    const picture = await clipboardPicture()
+    if (picture) {
+      editor.pasteImage(picture)
+      return []
+    }
+  }
   const payload = await clipboardPayload()
   if (!payload) return []
   const center = getActiveEditor(diagram._id)?.viewportCenter()

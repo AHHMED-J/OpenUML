@@ -74,6 +74,8 @@ export interface ToolSpec {
 export interface DiagramHooks {
   /** Runs inside every geometry operation of the diagram before the geometry write-back (e.g. auto-numbering). */
   normalize?(b: OperationBuilder, env: DiagramEnv): void
+  /** Places a picture (a data URL) on the canvas at `at`; returns the new view's ID, or null when it cannot go there. */
+  addPicture?(env: DiagramEnv, layout: DiagramLayout, url: string, at: Point, natural: { readonly width: number; readonly height: number }): string | null
   /** A node was resized from `from` to `to` (inside the same operation): e.g. its text grows with it. */
   resized?(b: OperationBuilder, env: DiagramEnv, view: NodeView, from: Rect, to: Rect): void
   /** Handles the delete gesture; returns the views it left to the default deletion. */
@@ -219,6 +221,11 @@ let creationScale = 1
 
 export function setCreationScale(scale: number): void {
   creationScale = scale > 0 && Number.isFinite(scale) ? scale : 1
+}
+
+/** The size factor of what is created now (see `setCreationScale`). */
+export function currentCreationScale(): number {
+  return creationScale
 }
 
 /**

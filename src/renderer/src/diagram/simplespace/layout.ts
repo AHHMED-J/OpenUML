@@ -17,6 +17,8 @@ export interface BlockData {
   readonly image?: { readonly href: string; readonly box: Rect }
   /** Blocks inside this one (shown as a small badge). */
   readonly inside: number
+  /** A picture on the canvas: only the picture, filling the block. */
+  readonly bare?: boolean
   /** Size factor of strokes, corners and the badge. */
   readonly scale: number
 }
@@ -47,6 +49,17 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   const body = typeof model?.['body'] === 'string' ? (model['body'] as string) : ''
   const square = model?.['square'] === true
   const picture = imageOf(model?.['image'])
+  if (model?.['bare'] === true && picture) {
+    // A bare picture: the picture fills the block; nothing else is drawn or edited in it.
+    return nodeLayout<BlockData>(view, {
+      minWidth: 16,
+      minHeight: 16,
+      outline: 'rect',
+      style,
+      data: (box) => ({ lines: [], square: true, inside: 0, scale: scaleOf(view), bare: true, image: { href: picture, box } }),
+      regions: () => []
+    })
+  }
   const inside = Array.isArray(model?.['blocks']) ? (model['blocks'] as unknown[]).length : 0
   const titleFont = withFontStyle(style.font, true, false)
   const lineHeight = Math.max(1, ctx.measurer.measure('Ag', style.font).height)

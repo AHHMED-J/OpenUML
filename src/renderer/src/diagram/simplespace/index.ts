@@ -9,6 +9,7 @@ import type { NodeView } from '../../model'
 import { DEFAULT_FONT, type Rect } from '../core'
 import type { Font } from '../../model'
 import { reconnectConnection, routeConnection } from './connections'
+import { addPictureAt } from './picture'
 import { buildEdgeLayout } from '../layout/edges'
 import { registerEdgeNotation, registerNodeNotation } from '../render/registry'
 import { layoutBlock, scaleOf } from './layout'
@@ -28,7 +29,8 @@ export function registerSimpleSpaceNotations(): void {
     zoomLimits: { min: 0.001, max: 100 },
     reconnect: reconnectConnection,
     liveReconnect: true,
-    resized: scaleTextOnResize
+    resized: scaleTextOnResize,
+    addPicture: addPictureAt
   })
   registerNodeNotation('SimpleSpaceBlockView', { layout: layoutBlock, Render: BlockNode, openTarget: openTargetOf })
   registerEdgeNotation('SimpleSpaceConnectionView', {

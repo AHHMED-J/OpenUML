@@ -11,6 +11,7 @@ import type React from 'react'
 import { addAttribute, addEnumerationLiteral, addExtensionPoint, addOperation } from '../../commands'
 import { isKindOf, type Diagram, type Elem, type Point, type View } from '../../model'
 import { useProjectStore } from '../../store'
+import { preparePicture, PICTURE_MAX_BYTES } from '../picture/prepare'
 import {
   GRID,
   CANVAS_FIT_PADDING,
@@ -583,6 +584,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   }, [])
 
   // ---- Active editor handle (commands: fit, paste position, quick edit, zoom).
+  /** The picture placer of the last render (the handle is made before it, once). */
+  const pictureRef = useRef<((file: Blob, at: Point | null) => Promise<void>) | null>(null)
   const handle = useMemo<EditorHandle>(
     () => ({
       diagramId,
@@ -637,6 +640,13 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       },
       focus() {
         scrollRef.current?.focus({ preventScroll: true })
+      },
+      acceptsPictures() {
+        const en = live.current.env
+        return en !== null && hooksFor(en.diagram)?.addPicture !== undefined
+      },
+      pasteImage(file: Blob) {
+        void pictureRef.current?.(file, null)
       }
     }),
     [diagramId, zoomAround, onZoomChange, openQuickEdit, getScroll, setScroll, repository]
@@ -1330,6 +1340,43 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const lineSpacing = infinite ? infiniteLineSpacing(zoom) : gridLineSpacing(grid)
   const effectiveCursor = gesture.current?.type === 'pan' ? 'grabbing' : tool ? 'crosshair' : cursor
 
+  // ---- Pictures: pasted (Cmd/Ctrl+V) or dropped from another app, where the diagram type takes them.
+  const takesPictures = (): boolean => {
+    const en = live.current.env
+    return en !== null && hooksFor(en.diagram)?.addPicture !== undefined
+  }
+  const placePicture = async (file: Blob, at: Point | null): Promise<void> => {
+    const en = live.current.env
+    const hooks = en ? hooksFor(en.diagram) : undefined
+    if (!en || !hooks?.addPicture) return
+    const picture = await preparePicture(file, PICTURE_MAX_BYTES)
+    if (!picture) return notify('That is not a picture, or it is too large to keep in the file.')
+    const el = scrollRef.current
+    const z = live.current.zoom
+    const at0 = getScroll()
+    // Without a place (pasted), the picture goes to the middle of the visible area.
+    const center = at ?? (el ? { x: (at0.x + el.clientWidth / 2) / z, y: (at0.y + el.clientHeight / 2) / z } : { x: 0, y: 0 })
+    const current = live.current.layout
+    if (!current) return
+    const id = hooks.addPicture(en, current, picture.url, center, picture)
+    if (id) setSelection([id])
+    else notify('A picture cannot go here.')
+  }
+  // Pasting is the Paste command's (it reads the clipboard): it calls `pasteImage` for a picture.
+  pictureRef.current = placePicture
+  const onDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
+    if (!takesPictures() || !Array.from(e.dataTransfer.types).includes('Files')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+  const onDrop = (e: React.DragEvent<HTMLDivElement>): void => {
+    if (!takesPictures()) return
+    const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'))
+    if (!file) return
+    e.preventDefault()
+    void placePicture(file, toDiagram(e.clientX, e.clientY))
+  }
+
   const palette = canvasPalette(props.canvas ?? 'light')
 
   return (
@@ -1341,6 +1388,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         tabIndex={0}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
         onFocus={() => setActiveEditor(handle)}
         // The Space key-up is lost when the focus leaves (another app, a panel): stop panning then.
         onBlur={releaseSpace}

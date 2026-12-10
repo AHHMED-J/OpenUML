@@ -10,6 +10,9 @@ const RADIUS = 10
 
 export function BlockNode({ layout }: { layout: NodeLayout<BlockData> }): React.JSX.Element {
   const { box, data, style } = layout
+  if (data.bare && data.image) {
+    return <image href={data.image.href} x={box.left} y={box.top} width={box.width} height={box.height} preserveAspectRatio="xMidYMid meet" />
+  }
   return (
     <g>
       <path d={roundedRectPath(box, data.square ? 0 : RADIUS * data.scale)} fill={style.fillColor} stroke={style.lineColor} strokeWidth={1.5 * data.scale} />
