@@ -9,7 +9,9 @@ import { readMdj, writeMdj } from '../../format/mdj'
 import { FixedWidthTextMeasurer } from '../core'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
 import { ensureNotations } from '../notations'
-import { dependsOn, mayHangOn } from './connections'
+import { dependsOn, lineUnder, mayHangOn } from './connections'
+import { reconnectEnd } from '../editor/actions'
+import { canConnectSimpleSpace } from '../../model/factories-simplespace'
 import { deleteViews } from '../editor/actions'
 
 const EPS = 1e-6
@@ -138,5 +140,40 @@ describe('a branch of a T', () => {
     deleteViews(env, [t.trunk._id])
     t.engine.undo()
     expect(t.branch['tailAnchor']).toBe(`on:${t.trunk._id}`)
+  })
+
+  it('dropping a line end on another line hangs it as a branch', () => {
+    const t = setup()
+    const a = t.block(0, 0)
+    const b = t.block(400, 0)
+    const trunk = t.line(a, b)
+    const c = t.block(200, 200)
+    const branch = t.line(a, c)
+    const env = { engine: t.engine, diagram: t.diagram, measurer }
+    expect(reconnectEnd(env, branch._id, 'tail', trunk._id, { x: 280, y: 45 })).toBe(true)
+    expect(branch['tailAnchor']).toBe(`on:${trunk._id}`)
+    const start = t.layout().edges.get(branch._id)?.points[0]
+    expect(start?.x).toBeCloseTo(280, 2)
+  })
+
+  it('a line cannot hang on itself, and the head end cannot hang on a line', () => {
+    const t = setup()
+    const a = t.block(0, 0)
+    const b = t.block(400, 0)
+    const trunk = t.line(a, b)
+    const c = t.block(200, 200)
+    const branch = t.line(a, c)
+    const env = { engine: t.engine, diagram: t.diagram, measurer }
+    expect(reconnectEnd(env, trunk._id, 'tail', trunk._id, { x: 280, y: 45 })).toBe(false)
+    expect(reconnectEnd(env, branch._id, 'head', trunk._id, { x: 280, y: 45 })).toBe(false)
+  })
+
+  it('a dropped point finds the line under it, and blocks still connect as before', () => {
+    const t = tee()
+    const layout = t.layout()
+    expect(lineUnder(layout, { x: 280, y: 45 })).toBe(t.trunk._id)
+    expect(lineUnder(layout, { x: 280, y: 400 })).toBeNull()
+    expect(canConnectSimpleSpace(t.a, t.c)).toBe(true)
+    expect(canConnectSimpleSpace(t.trunk, t.trunk)).toBe(false)
   })
 })

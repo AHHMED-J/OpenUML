@@ -4,7 +4,8 @@
  * rest of the block enters it (`openTarget` = the block's inner diagram, see `navigation.ts`).
  */
 import { layoutOf, registerDiagramHooks } from '../editor/actions'
-import { freeAnchor, hangsOn, reconnectConnection, routeConnection } from './connections'
+import { freeAnchor, hangsOn, lineUnder, reconnectConnection, routeConnection } from './connections'
+import { hitTestDiagram } from '../editor/hitTest'
 import type { EdgeView, Point } from '../../model'
 import { addPictureAt } from './picture'
 import { buildEdgeLayout } from '../layout/edges'
@@ -20,6 +21,10 @@ export * from './flow'
 export function registerSimpleSpaceNotations(): void {
   registerSimpleSpaceQuickEdit()
   registerDiagramHooks('SimpleSpaceDiagram', {
+    // A dropped line end lands on a block, or on a line (a branch of a T).
+    pickReconnect(layout, p) {
+      return hitTestDiagram(layout, p, { selected: new Set(), zoom: 1, nodesOnly: true })?.viewId ?? lineUnder(layout, p)
+    },
     // Deleting a line frees the branches hanging on it: each stays a line from the point it starts at.
     deleteViews(env, views) {
       const gone = new Set(views.map((v) => v._id))

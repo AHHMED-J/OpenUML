@@ -51,6 +51,28 @@ function centerOf(block: View | null, ctx: LayoutContext): Point {
   return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: 0, y: 0 }
 }
 
+/** Distance from `p` to the segment a–b. */
+function distanceToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const len2 = dx * dx + dy * dy
+  const t = len2 === 0 ? 0 : Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+}
+
+/** The Simple Space line under `p` (within a few units), or null: where a dropped line end hangs as a branch. */
+export function lineUnder(layout: { readonly edges: ReadonlyMap<string, { readonly viewType: string; readonly points: readonly Point[] }> }, p: Point, tolerance = 8): string | null {
+  for (const [id, edge] of layout.edges) {
+    if (edge.viewType !== 'SimpleSpaceConnectionView') continue
+    for (let i = 0; i + 1 < edge.points.length; i++) {
+      const a = edge.points[i]
+      const b = edge.points[i + 1]
+      if (a && b && distanceToSegment(p, a, b) <= tolerance) return id
+    }
+  }
+  return null
+}
+
 function format(a: Point): string {
   return `${a.x},${a.y}`
 }
@@ -197,6 +219,14 @@ export function routeConnection(edge: EdgeView, ctx: LayoutContext, depth = 0): 
  * the nearest point of that block's border, on the same block or on another one at the same level.
  */
 export function reconnectConnection(env: DiagramEnv, edge: EdgeView, end: 'tail' | 'head', view: View, at: Point | undefined): boolean | undefined {
+  if (at && isKindOf(view.model, 'SimpleSpaceConnection')) {
+    // A branch: only the tail end hangs on a line (the head goes to a block); a line may not hang on itself or on a dependent line.
+    if (end !== 'tail' || !isKindOf(view, 'EdgeView') || !mayHangOn(edge, view as EdgeView, { repository: env.engine.repository })) return false
+    const anchor = `on:${view._id}`
+    if (edge[FIELD.tail] === anchor) return false
+    withGeometry(env, 'Hang Branch', (b) => b.set(edge, FIELD.tail, anchor))
+    return true
+  }
   if (!at || !isKindOf(view.model, 'SimpleSpaceBlock')) return undefined
   const box = layoutOf(env).nodes.get(view._id)?.box
   if (!box) return false

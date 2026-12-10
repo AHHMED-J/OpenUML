@@ -132,7 +132,10 @@ export function planSimpleSpaceBlock(req: NodeRequest): CreationPlan {
 export function canConnectSimpleSpace(tail: View, head: View): boolean {
   const a = tail.model
   const b = head.model
-  return !!a && !!b && a !== b && isKindOf(a, 'SimpleSpaceBlock') && isKindOf(b, 'SimpleSpaceBlock') && a._parent === b._parent
+  if (!a || !b || a === b || a._parent !== b._parent) return false
+  // A branch: a line's end on another line (its tail), toward a block.
+  if (isKindOf(a, 'SimpleSpaceConnection') && isKindOf(b, 'SimpleSpaceBlock')) return true
+  return isKindOf(a, 'SimpleSpaceBlock') && isKindOf(b, 'SimpleSpaceBlock')
 }
 
 /** Plans a connection owned by the space of the diagram. */
