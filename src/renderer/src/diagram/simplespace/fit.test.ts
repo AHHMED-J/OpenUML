@@ -86,4 +86,23 @@ describe('fitText', () => {
     const input = { ...base, body: 'some words for a paragraph that wraps', width: 80, room: 50 }
     expect(fitText(input)).toEqual(fitText(input))
   })
+
+  it('grows the letters to fill the room, up to maxScale', () => {
+    const f = fitText({ ...base, body: 'Hola', width: 800, room: 200, maxScale: 4 })
+    expect(f.scale).toBe(4)
+    const capped = fitText({ ...base, body: 'Hola', width: 800, room: 200, maxScale: 2 })
+    expect(capped.scale).toBe(2)
+  })
+
+  it('fills the room: the text is about as tall as the room allows', () => {
+    const f = fitText({ ...base, body: 'a'.repeat(400), width: 860, room: 260, maxScale: 4 })
+    expect(f.height).toBeLessThanOrEqual(260)
+    expect(f.height).toBeGreaterThan(260 * 0.85)
+  })
+
+  it('keeps one line of room for an empty paragraph under a title', () => {
+    const f = fitText({ ...base, title: 'Fisio', body: '', width: 200, room: 100, maxScale: 4, reserveBody: true })
+    expect(f.height).toBeLessThanOrEqual(100)
+    expect(f.body).toEqual([])
+  })
 })

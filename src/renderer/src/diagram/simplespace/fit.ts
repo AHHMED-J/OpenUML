@@ -1,15 +1,16 @@
 /**
  * Fitting the text of a Simple Space block into it: lines are broken inside the block's width (a word
- * too long for a line is broken by its characters), the letters shrink while the text is taller than
- * the room, and when even the smallest letters do not fit the last line ends with an ellipsis.
+ * too long for a line is broken by its characters), the letters take the largest size that fits the
+ * room (up to `maxScale` times their base size; smaller while the text is taller than the room), and when
+ * even the smallest letters do not fit the last line ends with an ellipsis.
  */
 import type { Font } from '../../model'
 import { splitLines, wrapText, type TextMeasurer } from '../core'
 
-/** The smallest the letters of a block get, as a share of their size. */
+/** The smallest the letters of a block get, as a share of their base size. */
 export const FIT_MIN_SCALE = 0.4
-/** How much each try shrinks the letters. */
-const FIT_STEP = 0.05
+/** Tries of the search for the largest size that fits (each halves the range). */
+const FIT_TRIES = 14
 const ELLIPSIS = '…'
 
 export interface FitInput {
@@ -19,14 +20,18 @@ export interface FitInput {
   readonly width: number
   /** The height the text may take (Infinity: as tall as it is). */
   readonly room: number
-  /** The title's font (bold) and the paragraph's font, at full size. */
+  /** The title's font (bold) and the paragraph's font, at the base size (scale 1). */
   readonly titleFont: Font
   readonly bodyFont: Font
   readonly measurer: TextMeasurer
+  /** The largest size the letters may take, as a share of the base size (1: no growing). */
+  readonly maxScale?: number
+  /** Keeps one line of room for the paragraph when it is empty (a title with an empty paragraph under it). */
+  readonly reserveBody?: boolean
 }
 
 export interface FittedText {
-  /** Share of the full size the letters have (1 = unchanged). */
+  /** Share of the base size the letters have (1 = the base size). */
   readonly scale: number
   readonly title: readonly string[]
   readonly body: readonly string[]
@@ -87,19 +92,34 @@ function layoutAt(input: FitInput, scale: number): FittedText {
   const lineHeight = Math.max(1, input.measurer.measure('Ag', bodyFont).height)
   const title = wrapFit(input.title, input.width, titleFont, input.measurer)
   const body = wrapFit(input.body, input.width, bodyFont, input.measurer)
-  return { scale, title, body, titleFont, bodyFont, titleHeight, lineHeight, height: title.length * titleHeight + body.length * lineHeight }
+  const reserved = input.reserveBody && body.length === 0 ? lineHeight : 0
+  return { scale, title, body, titleFont, bodyFont, titleHeight, lineHeight, height: title.length * titleHeight + body.length * lineHeight + reserved }
 }
 
-/** The title and paragraph, shrunk and cut so that they fit `room` (see the file's note). */
+/**
+ * The title and paragraph at the largest size that fits `room` (at most `maxScale` times the base size,
+ * at least FIT_MIN_SCALE), cut with an ellipsis when even the smallest size does not fit. The search
+ * assumes that a larger size is never shorter, which holds for wrapped text.
+ */
 export function fitText(input: FitInput): FittedText {
-  const steps = Math.round((1 - FIT_MIN_SCALE) / FIT_STEP)
-  let last: FittedText = layoutAt(input, 1)
-  for (let n = 0; n <= steps; n++) {
-    const scale = n === steps ? FIT_MIN_SCALE : Math.round((1 - n * FIT_STEP) * 1000) / 1000
-    last = layoutAt(input, scale)
-    if (last.height <= input.room) return last
+  const top = Math.max(FIT_MIN_SCALE, input.maxScale ?? 1)
+  const largest = layoutAt(input, top)
+  if (largest.height <= input.room) return largest
+  let lo = FIT_MIN_SCALE
+  let hi = top
+  let fitting = layoutAt(input, lo)
+  if (fitting.height > input.room) return cutToRoom(fitting, input)
+  for (let n = 0; n < FIT_TRIES; n++) {
+    const mid = (lo + hi) / 2
+    const f = layoutAt(input, mid)
+    if (f.height <= input.room) {
+      lo = mid
+      fitting = f
+    } else {
+      hi = mid
+    }
   }
-  return cutToRoom(last, input)
+  return fitting
 }
 
 /** Keeps the lines that fit `room` and ends the last one with an ellipsis (the paragraph goes first). */

@@ -6,7 +6,7 @@
  */
 import type { NodeView } from '../../model'
 import type { Rect } from '../core'
-import { withFontStyle } from '../core'
+import { DEFAULT_FONT, withFontStyle } from '../core'
 import { nodeLayout, styleOf } from '../layout/helpers'
 import type { EditRegion, LayoutContext, NodeLayout, TextLine } from '../layout/types'
 import { fitText } from './fit'
@@ -33,6 +33,12 @@ export function scaleOf(view: { readonly [key: string]: unknown }): number {
 }
 
 const BASE_PAD = 12
+/** The inner margin of the text: a share of the block's shorter side, between these (in units of the block's scale). */
+const TEXT_PAD_SHARE = 0.03
+const TEXT_PAD_MIN = 3
+const TEXT_PAD_MAX = 10
+/** Without a text size of its own, a block's text may grow to this many times the default size to fill it. */
+const AUTO_TEXT_MAX_SCALE = 4
 const BASE_MIN = { width: 80, height: 44 }
 /** Height a picture takes: a share of the block, at least this much. */
 const BASE_IMAGE_MIN = 60
@@ -63,20 +69,30 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   }
   const inside = Array.isArray(model?.['blocks']) ? (model['blocks'] as unknown[]).length : 0
   const titleFont = withFontStyle(style.font, true, false)
-  /** The title and paragraph in a box of `width` with `room` for them: broken into lines, shrunk and cut to fit. */
-  const content = (width: number, room: number) =>
-    fitText({ title, body, width: Math.max(10 * k, width - PAD * 2), room, titleFont, bodyFont: style.font, measurer: ctx.measurer })
-  // The text is fitted into the block (shrunk, then cut), so the block's height does not depend on it.
+  /**
+   * The text's margin inside a block: small, and a share of the block's shorter side (so a wide block
+   * and a tall one keep the text away from their borders alike).
+   */
+  const textPadOf = (box: Rect): number => Math.min(TEXT_PAD_MAX * k, Math.max(TEXT_PAD_MIN * k, Math.min(box.width, box.height) * TEXT_PAD_SHARE))
+  // A text size the user set is the most the text grows to; without one the text fills the block (up to a multiple of the default).
+  const ownSize = (view['font'] as { size?: unknown } | undefined)?.size
+  const maxScale = typeof ownSize === 'number' && ownSize !== DEFAULT_FONT.size ? 1 : AUTO_TEXT_MAX_SCALE
+  /** The title and paragraph inside a block's text area of `room` height: broken into lines, sized to fill it, cut if needed. */
+  const content = (box: Rect, room: number) => {
+    const pad = textPadOf(box)
+    return fitText({ title, body, width: Math.max(10 * k, box.width - pad * 2), room, titleFont, bodyFont: style.font, measurer: ctx.measurer, maxScale, reserveBody: title !== '' })
+  }
+  // The text fills the block (fitted, see `fit.ts`), so the block's height does not depend on it.
   const minHeight = picture ? IMAGE_MIN + PAD * 3 : MIN.height
   /** Where the picture goes and the room left under it for the text (the picture takes its share when there is text). */
   const split = (box: Rect): { image: Rect | null; textTop: number; textRoom: number; room: number } => {
-    if (!picture) return { image: null, textTop: box.top, textRoom: box.height, room: box.height - PAD * 2 }
+    if (!picture) return { image: null, textTop: box.top, textRoom: box.height, room: box.height - textPadOf(box) * 2 }
     const hasText = title !== '' || body !== ''
     const h = hasText ? Math.max(IMAGE_MIN, Math.round(box.height * IMAGE_SHARE)) : box.height - PAD * 2
     const image = { left: box.left + PAD, top: box.top + PAD, width: Math.max(0, box.width - PAD * 2), height: h }
     const textTop = image.top + h + PAD
     const textRoom = box.top + box.height - textTop
-    return { image, textTop, textRoom, room: Math.max(0, textRoom - PAD) }
+    return { image, textTop, textRoom, room: Math.max(0, textRoom - textPadOf(box)) }
   }
   return nodeLayout<BlockData>(view, {
     minWidth: MIN.width,
@@ -85,12 +101,13 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
     style,
     data: (box) => {
       const s = split(box)
-      const c = content(box.width, s.room)
+      const c = content(box, s.room)
+      const pad = textPadOf(box)
       let y = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0)
       const lines: TextLine[] = []
       const place = (rows: readonly string[], font: typeof style.font, h: number): void => {
         for (const text of rows) {
-          lines.push({ text, font, align: 'center', box: { left: box.left + PAD, top: y, width: Math.max(0, box.width - PAD * 2), height: h } })
+          lines.push({ text, font, align: 'center', box: { left: box.left + pad, top: y, width: Math.max(0, box.width - pad * 2), height: h } })
           y += h
         }
       }
@@ -101,10 +118,11 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
     regions: (box): EditRegion[] => {
       if (!model) return []
       const s = split(box)
-      const c = content(box.width, s.room)
+      const c = content(box, s.room)
       const top = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0)
-      const left = box.left + PAD
-      const width = Math.max(0, box.width - PAD * 2)
+      const pad = textPadOf(box)
+      const left = box.left + pad
+      const width = Math.max(0, box.width - pad * 2)
       const inPlace = { color: style.fontColor, background: style.fillColor }
       const regions: EditRegion[] = []
       const titleRows = c.title.length

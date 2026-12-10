@@ -19,7 +19,7 @@ import {
 import { addDiagramItemsFor } from '../../ui/modelActions'
 import { explorerChildren, searchTree } from '../../ui/explorer/tree'
 import { palettesFor } from '../../ui/toolbox/palettes'
-import { FixedWidthTextMeasurer } from '../core'
+import { DEFAULT_FONT, FixedWidthTextMeasurer } from '../core'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
 import type { BlockData } from './layout'
 import { imageOf } from './image'
@@ -173,10 +173,12 @@ describe('block text and corners', () => {
     expect(lines().map((l) => l.text)).toEqual(['Intro'])
     t.engine.transact('Text', (b) => b.set(model, 'body', 'A paragraph'))
     const both = lines()
-    expect(both.map((l) => l.text)).toEqual(['Intro', 'A paragraph'])
+    // The paragraph may take several lines (it fills the block): the words are the same.
+    expect(both.map((l) => l.text).join(' ')).toBe('Intro A paragraph')
+    expect(both[0]?.text).toBe('Intro')
     expect(both[0]?.font.style).not.toBe(both[1]?.font.style)
     t.engine.transact('Text', (b) => b.set(model, 'name', ''))
-    expect(lines().map((l) => l.text)).toEqual(['A paragraph'])
+    expect(lines().map((l) => l.text).join(' ')).toBe('A paragraph')
   })
 
   it('edits in place: the title, or the paragraph once there is one', () => {
@@ -497,22 +499,66 @@ describe('title and paragraph', () => {
   })
 })
 
-describe('text on resize', () => {
-  it('grows and shrinks with the block, rounded to whole points; a one-way stretch keeps the size that fits both ways', async () => {
-    const { scaleTextOnResize } = await import('./index')
-    const { engine, diagram, repository } = setup()
-    const measurer = new FixedWidthTextMeasurer()
-    const resize = (view: NodeView, from: { left: number; top: number; width: number; height: number }, to: { width: number; height: number }): number => {
-      engine.transact('Resize', (b) => scaleTextOnResize(b, { engine, diagram, measurer }, view, from, { ...from, ...to }))
-      return (repository.get(view._id) as unknown as { font: { size: number } }).font.size
-    }
-    const from = { left: 0, top: 0, width: 160, height: 90 }
-    const grow = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 0, top: 0, width: 160, height: 90 }).view as NodeView
-    expect(resize(grow, from, { width: 320, height: 180 })).toBe(26)
-    const shrink = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 300, top: 0, width: 160, height: 90 }).view as NodeView
-    expect(resize(shrink, from, { width: 80, height: 45 })).toBe(7)
-    const stretch = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 600, top: 0, width: 160, height: 90 }).view as NodeView
-    expect(resize(stretch, from, { width: 320, height: 90 })).toBe(13)
+describe('text fills its block', () => {
+  const sized = (w: number, h: number, name: string, body = '') => {
+    const t = setup()
+    const v = createNode(t.engine, { kind: 'SimpleSpaceBlock', diagram: t.diagram, left: 0, top: 0, width: w, height: h }).view as NodeView
+    t.engine.transact('Text', (b) => {
+      b.set(v.model as Elem, 'name', name)
+      b.set(v.model as Elem, 'body', body)
+    })
+    const node = computeDiagramLayout(t.diagram, t.repository, new FixedWidthTextMeasurer()).nodes.get(v._id)
+    return { t, v, node, lines: (node?.data as BlockData).lines }
+  }
+
+  it('a short text in a big block grows to the automatic size (4 times the default)', () => {
+    const { lines } = sized(860, 300, 'Hola')
+    expect(lines.length).toBe(1)
+    expect(lines[0]?.font.size).toBe(52)
+  })
+
+  it('a title and a long word fill the block height, with a small margin, and keep their proportion', () => {
+    const word = 'a'.repeat(400)
+    const { node, lines } = sized(860, 300, 'Fisio', word)
+    const box = node?.box
+    expect(box).toBeDefined()
+    const top = Math.min(...lines.map((l) => l.box.top))
+    const bottom = Math.max(...lines.map((l) => l.box.top + l.box.height))
+    const left = Math.min(...lines.map((l) => l.box.left))
+    const right = Math.max(...lines.map((l) => l.box.left + l.box.width))
+    // Margin: small (3% of the shorter side), and the text fills most of the height.
+    expect(top - (box?.top ?? 0)).toBeLessThan(15)
+    expect((box?.top ?? 0) + (box?.height ?? 0) - bottom).toBeLessThan(15)
+    expect(bottom - top).toBeGreaterThan((box?.height ?? 0) * 0.8)
+    expect(left).toBeGreaterThanOrEqual(box?.left ?? 0)
+    expect(right).toBeLessThanOrEqual((box?.left ?? 0) + (box?.width ?? 0))
+    // The title and the paragraph take the same size (the same proportion as their base sizes).
+    const title = lines.find((l) => l.text === 'Fisio')
+    const body = lines.find((l) => l.text !== 'Fisio')
+    expect(title?.font.size).toBe(body?.font.size)
+  })
+
+  it('a text size set by hand is the most the text grows to', () => {
+    const t = setup()
+    const v = createNode(t.engine, { kind: 'SimpleSpaceBlock', diagram: t.diagram, left: 0, top: 0, width: 860, height: 300 }).view as NodeView
+    t.engine.transact('Text', (b) => {
+      b.set(v.model as Elem, 'name', 'Hola')
+      b.set(v, 'font', { face: DEFAULT_FONT.face, size: 20, style: 0 })
+    })
+    const lines = (computeDiagramLayout(t.diagram, t.repository, new FixedWidthTextMeasurer()).nodes.get(v._id)?.data as BlockData).lines
+    expect(lines[0]?.font.size).toBe(20)
+  })
+
+  it('a text size set by hand shrinks to fit a small block', () => {
+    const t = setup()
+    const v = createNode(t.engine, { kind: 'SimpleSpaceBlock', diagram: t.diagram, left: 0, top: 0, width: 120, height: 60 }).view as NodeView
+    t.engine.transact('Text', (b) => {
+      b.set(v.model as Elem, 'name', 'Hola mundo')
+      b.set(v, 'font', { face: DEFAULT_FONT.face, size: 40, style: 0 })
+    })
+    const lines = (computeDiagramLayout(t.diagram, t.repository, new FixedWidthTextMeasurer()).nodes.get(v._id)?.data as BlockData).lines
+    expect(lines[0]?.font.size).toBeLessThan(40)
+    expect(lines[0]?.font.size).toBeGreaterThanOrEqual(40 * 0.4)
   })
 })
 
