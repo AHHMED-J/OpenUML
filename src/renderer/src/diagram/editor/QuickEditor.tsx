@@ -18,6 +18,8 @@ export interface QuickEditState {
   readonly text: string
   readonly font: Font
   readonly multiline: boolean
+  /** Draws no frame: the text is edited in place, centered, in this color. */
+  readonly inPlace?: { readonly color: string }
 }
 
 export type QuickEditAction = 'commit' | 'add-item' | 'add-operation' | 'previous' | 'next'
@@ -97,27 +99,29 @@ export function QuickEditor({ state, zoom, onCommit, onCancel }: QuickEditorProp
   }
 
   const font = state.font
-  const width = Math.max(state.box.width * zoom, 120)
+  const inPlace = state.inPlace
+  const width = inPlace ? state.box.width * zoom : Math.max(state.box.width * zoom, 120)
   const lineHeight = font.size * zoom
   const style: React.CSSProperties = {
     position: 'absolute',
     left: state.box.left * zoom,
     top: state.box.top * zoom,
     width,
-    height: state.multiline ? Math.max(state.box.height * zoom, lineHeight * 3) : lineHeight + 8,
-    marginTop: state.multiline ? 0 : (state.box.height * zoom - lineHeight - 8) / 2,
+    height: inPlace ? Math.max(state.box.height * zoom, lineHeight + 4) : state.multiline ? Math.max(state.box.height * zoom, lineHeight * 3) : lineHeight + 8,
+    marginTop: inPlace || state.multiline ? 0 : (state.box.height * zoom - lineHeight - 8) / 2,
     boxSizing: 'border-box',
-    padding: '2px 4px',
+    padding: inPlace ? 0 : '2px 4px',
     fontFamily: cssFontFamily(font.face),
     fontSize: lineHeight,
     fontWeight: isBold(font) ? 'bold' : 'normal',
     fontStyle: isItalic(font) ? 'italic' : 'normal',
-    color: editorText,
-    background: editorField,
-    border: `1px solid ${invalid ? '#e5484d' : '#4f99ff'}`,
+    color: inPlace ? inPlace.color : editorText,
+    background: inPlace ? 'transparent' : editorField,
+    border: inPlace ? 'none' : `1px solid ${invalid ? '#e5484d' : '#4f99ff'}`,
     outline: 'none',
     borderRadius: 2,
-    boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+    boxShadow: inPlace ? 'none' : '0 2px 8px rgba(0,0,0,0.25)',
+    ...(inPlace ? { textAlign: 'center' as const, overflow: 'hidden', lineHeight: `${lineHeight * 1.2}px` } : {}),
     zIndex: 10,
     resize: 'none'
   }

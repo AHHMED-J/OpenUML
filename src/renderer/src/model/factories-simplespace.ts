@@ -9,7 +9,7 @@ import type { Bounds, Diagram, Elem, NodeView, Point, View } from './types'
 import { buildGeneralEdgeView, centerOf, createElement, nextName } from './view-builders'
 import { listField, ownedElementsOf } from './fields'
 
-export type SimpleSpaceNodeKind = 'SimpleSpaceBlock'
+export type SimpleSpaceNodeKind = 'SimpleSpaceBlock' | 'SimpleSpaceSquareBlock'
 export type SimpleSpaceEdgeKind = 'SimpleSpaceConnection' | 'SimpleSpaceArrow'
 
 /** Default size of a new block (diagram units). */
@@ -18,6 +18,13 @@ export const SIMPLESPACE_BLOCK_SIZE = [160, 90] as const
 export const SIMPLESPACE_NODE_KINDS = {
   SimpleSpaceBlock: {
     modelType: 'SimpleSpaceBlock',
+    viewType: 'SimpleSpaceBlockView',
+    field: 'blocks',
+    size: SIMPLESPACE_BLOCK_SIZE
+  },
+  SimpleSpaceSquareBlock: {
+    modelType: 'SimpleSpaceBlock',
+    modelInit: { square: true },
     viewType: 'SimpleSpaceBlockView',
     field: 'blocks',
     size: SIMPLESPACE_BLOCK_SIZE
@@ -31,7 +38,7 @@ export const SIMPLESPACE_EDGE_KINDS = {
 } as const
 
 export function isSimpleSpaceNodeKind(kind: string): kind is SimpleSpaceNodeKind {
-  return kind === 'SimpleSpaceBlock'
+  return kind === 'SimpleSpaceBlock' || kind === 'SimpleSpaceSquareBlock'
 }
 
 export function isSimpleSpaceEdgeKind(kind: string): kind is SimpleSpaceEdgeKind {
@@ -93,7 +100,7 @@ export function planSimpleSpaceBlock(req: NodeRequest): CreationPlan {
     height: Math.round(req.height ?? SIMPLESPACE_BLOCK_SIZE[1])
   }
   const name = req.name ?? nextName(listField(space, 'blocks'), 'Block ')
-  const model = createElement('SimpleSpaceBlock', { name })
+  const model = createElement('SimpleSpaceBlock', { name, ...(req.kind === 'SimpleSpaceSquareBlock' ? { square: true } : {}) })
   const inner = createElement<Diagram>('SimpleSpaceDiagram', { name })
   nest(model, inner)
   const view = createElement<NodeView>('SimpleSpaceBlockView', { model, ...bounds })

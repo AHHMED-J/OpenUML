@@ -47,6 +47,11 @@ export interface EditRegion {
   readonly text: string
   readonly font: Font
   readonly multiline?: boolean
+  /**
+   * Edit right where the text is: no border or background, text centered in `box` in this color
+   * (Simple Space blocks).
+   */
+  readonly inPlace?: { readonly color: string }
 }
 
 /** One line of text placed in a box. */

@@ -574,6 +574,8 @@ function typeGlyph(type: string): React.ReactNode {
           <path d="M7.5 6.1h1.5v4.4h0" />
         </>
       )
+    case 'SimpleSpaceSquareBlock':
+      return <rect x={2.5} y={4.5} width={11} height={7} fill="var(--surface)" />
     case 'SimpleSpaceSpace':
     case 'SimpleSpaceBlock':
       return <rect x={2.5} y={4.5} width={11} height={7} rx={2} fill="var(--surface)" />
@@ -802,6 +804,7 @@ const NODE_KIND_TYPES: Record<string, string> = {
   RADStateLine: 'RADStateLine',
   RADInteractionLink: 'RADInteractionLink',
   SimpleSpaceBlock: 'SimpleSpaceBlock',
+  SimpleSpaceSquareBlock: 'SimpleSpaceSquareBlock',
   Component: 'UMLComponent',
   Artifact: 'UMLArtifact',
   Subsystem: 'UMLSubsystem',

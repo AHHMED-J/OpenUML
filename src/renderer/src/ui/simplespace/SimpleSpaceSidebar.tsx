@@ -62,31 +62,29 @@ function Tools(): React.JSX.Element {
   )
 }
 
-/** Text of a block, applied on Enter or when the field loses focus. */
-function TextField({ block }: { block: Elem }): React.JSX.Element {
-  const name = String(block['name'] ?? '')
-  const [text, setText] = useState(name)
-  useEffect(() => setText(name), [name, block._id])
+/** One text of a block (`title` is its name, `body` its paragraph), applied on Enter or when the field loses focus. */
+function TextField({ block, field, multiline }: { block: Elem; field: 'name' | 'body'; multiline: boolean }): React.JSX.Element {
+  const value = String(block[field] ?? '')
+  const [text, setText] = useState(value)
+  useEffect(() => setText(value), [value, block._id])
   const commit = (): void => {
-    if (text !== name) run(() => setFields(projectStore.getState().engine, block, { name: text }, 'Change Text'))
+    if (text !== value) run(() => setFields(projectStore.getState().engine, block, { [field]: text }, field === 'name' ? 'Change Title' : 'Change Text'))
   }
-  return (
-    <textarea
-      id="space-text"
-      rows={3}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault()
-          commit()
-        } else if (e.key === 'Escape') {
-          e.stopPropagation()
-          setText(name)
-        }
-      }}
-    />
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    // Enter applies; Shift+Enter is a new line in the paragraph.
+    if (e.key === 'Enter' && !(multiline && e.shiftKey)) {
+      e.preventDefault()
+      commit()
+    } else if (e.key === 'Escape') {
+      e.stopPropagation()
+      setText(value)
+    }
+  }
+  const id = `space-${field}`
+  return multiline ? (
+    <textarea id={id} rows={4} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
+  ) : (
+    <input id={id} type="text" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
   )
 }
 
@@ -112,6 +110,7 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
   const engine = (): ReturnType<typeof projectStore.getState>['engine'] => projectStore.getState().engine
   const sizes = blocks.map((v) => (v.font as Font | undefined)?.size ?? 13)
   const size = sizes.every((s) => s === sizes[0]) ? (sizes[0] ?? 13) : null
+  const squares = blocks.map((v) => v.model?.['square'] === true)
   const fill = colorOf(blocks, 'fillColor')
   const ink = colorOf(blocks, 'fontColor')
   const line = colorOf(connections, 'lineColor')
@@ -122,12 +121,34 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
   return (
     <div className="prop-grid" role="group" aria-label="Look">
       {only?.model ? (
-        <Row id="space-text" label="Text">
-          <TextField block={only.model} />
-        </Row>
+        <>
+          <Row id="space-name" label="Title">
+            <TextField block={only.model} field="name" multiline={false} />
+          </Row>
+          <Row id="space-body" label="Text">
+            <TextField block={only.model} field="body" multiline />
+          </Row>
+        </>
       ) : null}
       {blocks.length > 0 ? (
         <>
+          <Row id="space-corners" label="Corners">
+            <select
+              id="space-corners"
+              value={squares.every((q) => q === squares[0]) ? String(squares[0]) : ''}
+              onChange={(e) =>
+                run(() =>
+                  engine().transact('Change Corners', (b) => {
+                    for (const v of blocks) if (v.model) b.set(v.model, 'square', e.target.value === 'true')
+                  })
+                )
+              }
+            >
+              {squares.every((q) => q === squares[0]) ? null : <option value="">—</option>}
+              <option value="false">Rounded</option>
+              <option value="true">Square</option>
+            </select>
+          </Row>
           <Row id="space-size" label="Text size">
             <select
               id="space-size"

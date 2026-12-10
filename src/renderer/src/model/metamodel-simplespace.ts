@@ -4,7 +4,7 @@
  * to any depth. Registered by `metamodel.ts`. Names carry the `SimpleSpace` prefix so `.mdj` files
  * stay generic.
  */
-import { bool, objs, t, type TypeDef } from './metamodel-dsl'
+import { bool, objs, str, t, type TypeDef } from './metamodel-dsl'
 
 export const SIMPLESPACE_ENUMS: Record<string, readonly string[]> = {}
 
@@ -12,7 +12,8 @@ const SIMPLESPACE_MODEL_TYPES: TypeDef[] = [
   // The top of a space: its blocks, their connections and (in `ownedElements`) its diagram.
   t('SimpleSpaceSpace', 'ExtensibleModel', [objs('blocks', 'SimpleSpaceBlock'), objs('connections', 'SimpleSpaceConnection')]),
   // A block's name is its text. Its inner diagram lives in `ownedElements`, its content in `blocks`.
-  t('SimpleSpaceBlock', 'SimpleSpaceSpace'),
+  // `body` is the paragraph under the title (either may be empty); `square` draws square corners.
+  t('SimpleSpaceBlock', 'SimpleSpaceSpace', [str('body', ''), bool('square', false)]),
   t('SimpleSpaceConnection', 'DirectedRelationship', [bool('showArrow', true)])
 ]
 

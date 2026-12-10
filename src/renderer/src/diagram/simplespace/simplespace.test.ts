@@ -51,7 +51,7 @@ describe('creating a space', () => {
 
   it('has its own tools and no annotations', () => {
     const ids = palettesFor('SimpleSpaceDiagram').flatMap((g) => g.items.map((i) => i.id))
-    expect(ids).toEqual(['simplespace-block', 'simplespace-connection', 'simplespace-arrow'])
+    expect(ids).toEqual(['simplespace-block', 'simplespace-square', 'simplespace-connection', 'simplespace-arrow'])
     expect(palettesFor('UMLClassDiagram').flatMap((g) => g.items.map((i) => i.id))).not.toContain('simplespace-block')
   })
 })
@@ -118,6 +118,58 @@ describe('blocks and connections', () => {
     const node = layout.nodes.get(a._id)
     expect((node?.data as BlockData).lines.length).toBeGreaterThan(1)
     expect(node?.box.height).toBeGreaterThan(90)
+  })
+})
+
+describe('block text and corners', () => {
+  const layoutOf = (setup0: ReturnType<typeof setup>, view: View) => computeDiagramLayout(setup0.diagram, setup0.repository, new FixedWidthTextMeasurer()).nodes.get(view._id)!
+
+  it('has a rounded and a square block', () => {
+    const t = setup()
+    const round = createNode(t.engine, { kind: 'SimpleSpaceBlock', diagram: t.diagram, left: 0, top: 0 }).view as View
+    const square = createNode(t.engine, { kind: 'SimpleSpaceSquareBlock', diagram: t.diagram, left: 300, top: 0 }).view as View
+    expect(round.model?.['square']).toBe(false)
+    expect(square.model?.['square']).toBe(true)
+    expect((layoutOf(t, round).data as BlockData).square).toBe(false)
+    expect((layoutOf(t, square).data as BlockData).square).toBe(true)
+  })
+
+  it('shows a title, a title and a paragraph, or only a paragraph', () => {
+    const t = setup()
+    const v = t.block(t.diagram, 0, 0)
+    const model = v.model as Elem
+    const lines = () => (layoutOf(t, v).data as BlockData).lines
+    expect(lines().map((l) => l.text)).toEqual(['Block 1'])
+    t.engine.transact('Text', (b) => b.set(model, 'body', 'A paragraph'))
+    const both = lines()
+    expect(both.map((l) => l.text)).toEqual(['Block 1', 'A paragraph'])
+    expect(both[0]?.font.style).not.toBe(both[1]?.font.style)
+    t.engine.transact('Text', (b) => b.set(model, 'name', ''))
+    expect(lines().map((l) => l.text)).toEqual(['A paragraph'])
+  })
+
+  it('edits in place: the title, or the paragraph once there is one', () => {
+    const t = setup()
+    const v = t.block(t.diagram, 0, 0)
+    const regions = () => layoutOf(t, v).regions
+    expect(regions().map((r) => r.target.kind)).toEqual(['custom'])
+    expect(regions()[0]?.inPlace).toBeDefined()
+    t.engine.transact('Text', (b) => b.set(v.model as Elem, 'body', 'More'))
+    expect(regions().map((r) => r.target.kind)).toEqual(['custom', 'field'])
+    t.engine.transact('Text', (b) => b.set(v.model as Elem, 'name', ''))
+    expect(regions().map((r) => r.target.kind)).toEqual(['field'])
+  })
+
+  it('keeps title, paragraph and corners in the file', () => {
+    const t = setup()
+    const v = t.block(t.diagram, 0, 0)
+    t.engine.transact('Text', (b) => {
+      b.set(v.model as Elem, 'body', 'Notes')
+      b.set(v.model as Elem, 'square', true)
+    })
+    const back = readMdj(writeMdj(t.project))
+    const block = Array.from(walk(back.project)).find((e) => e._type === 'SimpleSpaceBlock') as Elem
+    expect([block['name'], block['body'], block['square']]).toEqual(['Block 1', 'Notes', true])
   })
 })
 

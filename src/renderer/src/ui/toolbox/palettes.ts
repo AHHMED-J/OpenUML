@@ -388,7 +388,8 @@ export const PALETTES: readonly PaletteGroup[] = [
     diagramTypes: [SIMPLESPACE],
     autoExpand: [SIMPLESPACE],
     items: [
-      node('simplespace-block', 'Block', 'SimpleSpaceBlock'),
+      node('simplespace-block', 'Rounded block', 'SimpleSpaceBlock'),
+      node('simplespace-square', 'Square block', 'SimpleSpaceSquareBlock'),
       edge('simplespace-connection', 'Line', 'SimpleSpaceConnection'),
       edge('simplespace-arrow', 'Arrow', 'SimpleSpaceArrow')
     ]

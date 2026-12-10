@@ -421,7 +421,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   // ---- Quick edit.
   const openRegion = useCallback((viewId: string, region: EditRegion) => {
-    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true })
+    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}) })
   }, [])
 
   const openQuickEdit = useCallback(

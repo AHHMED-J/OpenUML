@@ -8,11 +8,13 @@ import { buildEdgeLayout } from '../layout/edges'
 import { registerEdgeNotation, registerNodeNotation } from '../render/registry'
 import { layoutBlock } from './layout'
 import { openTargetOf } from './navigation'
+import { registerSimpleSpaceQuickEdit } from './quickEdit'
 import { BlockNode } from './render'
 
 export * from './navigation'
 
 export function registerSimpleSpaceNotations(): void {
+  registerSimpleSpaceQuickEdit()
   registerDiagramHooks('SimpleSpaceDiagram', { longCanvas: true })
   registerNodeNotation('SimpleSpaceBlockView', { layout: layoutBlock, Render: BlockNode, openTarget: openTargetOf })
   registerEdgeNotation('SimpleSpaceConnectionView', {
