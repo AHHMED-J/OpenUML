@@ -1,6 +1,8 @@
 /**
  * Layout of a Simple Space block: a title (bold) and a paragraph under it, either of them optional,
- * wrapped to the block and centered. Rounded or square corners (`square`). Text is edited in place.
+ * wrapped to the block and centered. The paragraph sits right under the title, with no gap: the Enter
+ * that moves from the title to the paragraph marks the change only (the style tells them apart).
+ * Rounded or square corners (`square`). Text is edited in place.
  */
 import type { NodeView } from '../../model'
 import type { Rect } from '../core'
@@ -30,7 +32,6 @@ export function scaleOf(view: { readonly [key: string]: unknown }): number {
 }
 
 const BASE_PAD = 12
-const BASE_GAP = 6
 const BASE_MIN = { width: 80, height: 44 }
 /** Height a picture takes: a share of the block, at least this much. */
 const BASE_IMAGE_MIN = 60
@@ -41,7 +42,6 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   /** Paddings, minimums and strokes scale with the block (blocks made when zoomed out or in are the same size on screen). */
   const k = scaleOf(view)
   const PAD = BASE_PAD * k
-  const GAP = BASE_GAP * k
   const MIN = { width: BASE_MIN.width * k, height: BASE_MIN.height * k }
   const IMAGE_MIN = BASE_IMAGE_MIN * k
   const model = view.model
@@ -69,7 +69,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   const content = (width: number): { t: string[]; b: string[]; height: number } => {
     const t = rows(title, width, titleFont)
     const b = rows(body, width, style.font)
-    const height = t.length * titleHeight + b.length * lineHeight + (t.length > 0 && b.length > 0 ? GAP : 0)
+    const height = t.length * titleHeight + b.length * lineHeight
     return { t, b, height }
   }
   const textMin = content(Math.max(MIN.width, Math.round(view.width ?? 0))).height
@@ -100,7 +100,6 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
         }
       }
       place(c.t, titleFont, titleHeight)
-      if (c.t.length > 0 && c.b.length > 0) y += GAP
       place(c.b, style.font, lineHeight)
       return { lines, square, inside, scale: k, ...(picture && s.image ? { image: { href: picture, box: s.image } } : {}) }
     },
@@ -119,11 +118,15 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
         regions.push({ box: { left, top: c.t.length > 0 ? top : s.textTop + (s.textRoom - h) / 2, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: titleFont, inPlace, enterNext: true })
       }
       if (c.b.length > 0) {
-        const bodyTop = top + c.t.length * titleHeight + (c.t.length > 0 ? GAP : 0)
+        const bodyTop = top + c.t.length * titleHeight
         regions.push({ box: { left, top: bodyTop, width, height: c.b.length * lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: style.font, multiline: true, inPlace })
+      } else if (title === '') {
+        // No title and no paragraph yet: Enter on the (empty) title moves on to the paragraph, in the same place.
+        const first = regions[0]
+        if (first) regions.push({ box: first.box, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: style.font, multiline: true, inPlace })
       } else if (c.t.length > 0) {
         // A title without a paragraph: one empty line under it, where the paragraph is written (no layout change).
-        const bodyTop = top + c.t.length * titleHeight + GAP
+        const bodyTop = top + c.t.length * titleHeight
         regions.push({ box: { left, top: bodyTop, width, height: lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: style.font, multiline: true, inPlace })
       }
       return regions

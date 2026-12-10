@@ -27,6 +27,7 @@ import { borderAnchor, parseAnchor } from './connections'
 import { reconnectEnd } from '../editor/actions'
 import { ensureNotations } from '../notations'
 import { crumbsOf, isSimpleSpaceDiagram, openTargetOf, parentDiagramOf } from './navigation'
+import { simpleSpaceTitle } from '../../model'
 
 function setup() {
   ensureNotations()
@@ -75,7 +76,8 @@ describe('blocks and connections', () => {
     const view = block(diagram, 40, 60) as NodeView
     const model = view.model as Elem
     expect(model._type).toBe('SimpleSpaceBlock')
-    expect(model['name']).toBe('Block 1')
+    // A new block has no title until one is typed.
+    expect(model['name']).toBe('')
     expect(simpleSpaceOf(diagram)?.['blocks']).toContain(model)
     expect([view.left, view.top, view.width, view.height]).toEqual([40, 60, 160, 90])
     const inner = innerDiagramOf(model) as Diagram
@@ -83,10 +85,16 @@ describe('blocks and connections', () => {
     expect(inner._parent).toBe(model)
   })
 
-  it('numbers new blocks', () => {
+  it('new blocks have no title, and a block without one is named by its paragraph in the breadcrumb', () => {
     const { diagram, block } = setup()
     block(diagram, 0, 0)
-    expect(block(diagram, 200, 0).model?.['name']).toBe('Block 2')
+    expect(block(diagram, 200, 0).model?.['name']).toBe('')
+    const named = block(diagram, 400, 0).model as Elem
+    expect(simpleSpaceTitle(innerDiagramOf(named) as Elem)).toBe('Block')
+    named['body'] = 'Shipping plan for the spring release of the product line'
+    const cut = simpleSpaceTitle(innerDiagramOf(named) as Elem)
+    expect(cut.endsWith('…')).toBe(true)
+    expect(cut).toBe(String(named['body']).slice(0, 40) + '…')
   })
 
   it('connects two blocks with or without an arrow', () => {
@@ -152,10 +160,12 @@ describe('block text and corners', () => {
     const v = t.block(t.diagram, 0, 0)
     const model = v.model as Elem
     const lines = () => (layoutOf(t, v).data as BlockData).lines
-    expect(lines().map((l) => l.text)).toEqual(['Block 1'])
+    expect(lines()).toEqual([])
+    t.engine.transact('Text', (b) => b.set(model, 'name', 'Intro'))
+    expect(lines().map((l) => l.text)).toEqual(['Intro'])
     t.engine.transact('Text', (b) => b.set(model, 'body', 'A paragraph'))
     const both = lines()
-    expect(both.map((l) => l.text)).toEqual(['Block 1', 'A paragraph'])
+    expect(both.map((l) => l.text)).toEqual(['Intro', 'A paragraph'])
     expect(both[0]?.font.style).not.toBe(both[1]?.font.style)
     t.engine.transact('Text', (b) => b.set(model, 'name', ''))
     expect(lines().map((l) => l.text)).toEqual(['A paragraph'])
@@ -165,9 +175,12 @@ describe('block text and corners', () => {
     const t = setup()
     const v = t.block(t.diagram, 0, 0)
     const regions = () => layoutOf(t, v).regions
-    // A new block is titled: its title, then an empty paragraph under it that Enter opens.
+    // A new block: its (empty) title, and a paragraph in the same place that Enter on the title opens.
     expect(regions().map((r) => r.target.kind)).toEqual(['custom', 'field'])
     expect(regions()[0]?.inPlace).toBeDefined()
+    expect(regions()[1]?.box).toEqual(regions()[0]?.box)
+    t.engine.transact('Text', (b) => b.set(v.model as Elem, 'name', 'Intro'))
+    expect(regions().map((r) => r.target.kind)).toEqual(['custom', 'field'])
     t.engine.transact('Text', (b) => b.set(v.model as Elem, 'body', 'More'))
     expect(regions().map((r) => r.target.kind)).toEqual(['custom', 'field'])
     t.engine.transact('Text', (b) => b.set(v.model as Elem, 'name', ''))
@@ -183,7 +196,7 @@ describe('block text and corners', () => {
     })
     const back = readMdj(writeMdj(t.project))
     const block = Array.from(walk(back.project)).find((e) => e._type === 'SimpleSpaceBlock') as Elem
-    expect([block['name'], block['body'], block['square']]).toEqual(['Block 1', 'Notes', true])
+    expect([block['name'], block['body'], block['square']]).toEqual(['', 'Notes', true])
   })
 })
 
@@ -302,7 +315,7 @@ describe('nesting and navigation', () => {
     const c = block(innerB, 0, 0)
     const innerC = innerDiagramOf(c.model) as Diagram
     expect(crumbsOf(innerC).map((x) => x.diagram)).toEqual([diagram, innerA, innerB, innerC])
-    expect(crumbsOf(innerC).map((x) => x.title).slice(1)).toEqual(['Block 1', 'Block 1', 'Block 1'])
+    expect(crumbsOf(innerC).map((x) => x.title).slice(1)).toEqual(['Block', 'Block', 'Block'])
     expect(parentDiagramOf(innerC)).toBe(innerB)
   })
 
@@ -444,7 +457,7 @@ describe('export', () => {
     expect(out.bounds.top).toBeLessThanOrEqual(-250)
     expect(out.bounds.width).toBeGreaterThan(700)
     expect(out.bounds.height).toBeGreaterThan(350)
-    expect(out.svg).toContain('Block 1')
+    expect(out.svg).toContain('<path')
     expect(out.svg).toContain('stroke-width="3"')
   })
 })
@@ -465,14 +478,14 @@ describe('title and paragraph', () => {
     expect(regions[1]!.box.top + regions[1]!.box.height).toBeLessThanOrEqual(block!.top + block!.height)
   })
 
-  it('a block with no title and no paragraph is edited through its title only', () => {
+  it('a block with no title and no paragraph: Enter on the title goes to the paragraph in the same place', () => {
     const { engine, diagram, repository } = setup()
     const v = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 0, top: 0 }).view as NodeView
-    engine.transact('title', (b) => b.set(v.model as Elem, 'name', ''))
     const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
     const regions = layout.nodes.get(v._id)?.regions ?? []
-    expect(regions.map((r) => r.target.kind)).toEqual(['custom'])
+    expect(regions.map((r) => r.target.kind)).toEqual(['custom', 'field'])
     expect(regions[0]?.enterNext).toBe(true)
+    expect(regions[1]?.text).toBe('')
   })
 })
 

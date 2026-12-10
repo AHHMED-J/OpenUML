@@ -3,7 +3,6 @@
  * text of one block, its picture, corners, text size, colors, arrow, and "Open inside". Nothing when
  * nothing is selected.
  */
-import { useEffect, useState } from 'react'
 import type React from 'react'
 import { setFields, setFieldsOfAll } from '../../commands'
 import { FONT_SIZES, MAX_SPACE_IMAGE_BYTES, spaceImageOf } from '../../diagram'
@@ -15,39 +14,12 @@ import { useSelectedViews } from '../properties/useSelection'
 import { uiStore } from '../uiStore'
 import { goToLevel } from './useSimpleSpace'
 
-/** One text of a block (`title` is its name, `body` its paragraph), applied on Enter or when the field loses focus. */
 function run(action: () => void): void {
   try {
     action()
   } catch (err) {
     reportError(err)
   }
-}
-
-/** One text of a block (`title` is its name, `body` its paragraph), applied on Enter or when the field loses focus. */
-function TextField({ block, field, multiline }: { block: Elem; field: 'name' | 'body'; multiline: boolean }): React.JSX.Element {
-  const value = String(block[field] ?? '')
-  const [text, setText] = useState(value)
-  useEffect(() => setText(value), [value, block._id])
-  const commit = (): void => {
-    if (text !== value) run(() => setFields(projectStore.getState().engine, block, { [field]: text }, field === 'name' ? 'Change Title' : 'Change Text'))
-  }
-  const onKeyDown = (e: React.KeyboardEvent): void => {
-    // Enter applies; Shift+Enter is a new line in the paragraph.
-    if (e.key === 'Enter' && !(multiline && e.shiftKey)) {
-      e.preventDefault()
-      commit()
-    } else if (e.key === 'Escape') {
-      e.stopPropagation()
-      setText(value)
-    }
-  }
-  const id = `space-${field}`
-  return multiline ? (
-    <textarea id={id} rows={1} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
-  ) : (
-    <input id={id} type="text" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
-  )
 }
 
 /** Choose or remove the picture of a block (kept in the file, so a space stays one file). */
@@ -122,16 +94,6 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
   const bareOnly = blocks.length > 0 && connections.length === 0 && blocks.every((v) => v.model?.['bare'] === true)
   return (
     <div className="prop-grid" role="group" aria-label="Look">
-      {only?.model && only.model['bare'] !== true ? (
-        <>
-          <Row id="space-name" label="Title">
-            <TextField block={only.model} field="name" multiline={false} />
-          </Row>
-          <Row id="space-body" label="Text">
-            <TextField block={only.model} field="body" multiline />
-          </Row>
-        </>
-      ) : null}
       {bareOnly && only?.model ? (
         <Row id="space-image" label="Picture">
           <ImageField block={only.model} />
@@ -182,10 +144,10 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
             </select>
           </Row>
           <Row id="space-fill" label="Block color">
-            <ColorField id="space-fill" label="Block color" value={fill.value} mixed={fill.mixed} onCommit={(c) => run(() => setFieldsOfAll(engine(), blocks, { fillColor: c }, 'Change Block Color'))} />
+            <ColorField id="space-fill" label="Block color" swatchOnly value={fill.value} mixed={fill.mixed} onCommit={(c) => run(() => setFieldsOfAll(engine(), blocks, { fillColor: c }, 'Change Block Color'))} />
           </Row>
           <Row id="space-ink" label="Text color">
-            <ColorField id="space-ink" label="Text color" value={ink.value} mixed={ink.mixed} onCommit={(c) => run(() => setFieldsOfAll(engine(), blocks, { fontColor: c }, 'Change Text Color'))} />
+            <ColorField id="space-ink" label="Text color" swatchOnly value={ink.value} mixed={ink.mixed} onCommit={(c) => run(() => setFieldsOfAll(engine(), blocks, { fontColor: c }, 'Change Text Color'))} />
           </Row>
         </>
       ) : null}
@@ -209,7 +171,7 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
             />
           </Row>
           <Row id="space-line" label="Line color">
-            <ColorField id="space-line" label="Line color" value={line.value} mixed={line.mixed} onCommit={(c) => run(() => setFieldsOfAll(engine(), connections, { lineColor: c }, 'Change Line Color'))} />
+            <ColorField id="space-line" label="Line color" swatchOnly value={line.value} mixed={line.mixed} onCommit={(c) => run(() => setFieldsOfAll(engine(), connections, { lineColor: c }, 'Change Line Color'))} />
           </Row>
         </>
       ) : null}

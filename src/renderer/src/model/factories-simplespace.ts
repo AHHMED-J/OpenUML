@@ -71,8 +71,13 @@ export function simpleSpacePath(diagram: Elem): Elem[] {
 
 /** Name of the space or block a diagram shows (the breadcrumb label). */
 export function simpleSpaceTitle(diagram: Elem): string {
-  const name = simpleSpaceOf(diagram)?.['name']
-  return typeof name === 'string' && name.trim() !== '' ? name : 'Block'
+  const block = simpleSpaceOf(diagram)
+  const name = block?.['name']
+  if (typeof name === 'string' && name.trim() !== '') return name
+  // Without a title, the start of the paragraph names the block (never a made-up "Block N").
+  const body = typeof block?.['body'] === 'string' ? (block['body'] as string).trim() : ''
+  if (body !== '') return body.length > 40 ? `${body.slice(0, 40)}…` : body
+  return 'Block'
 }
 
 function nest<T extends Elem>(parent: Elem, child: T): T {
@@ -99,7 +104,8 @@ export function planSimpleSpaceBlock(req: NodeRequest): CreationPlan {
     width: Math.max(1, Math.round(req.width ?? SIMPLESPACE_BLOCK_SIZE[0])),
     height: Math.max(1, Math.round(req.height ?? SIMPLESPACE_BLOCK_SIZE[1]))
   }
-  const name = req.name ?? nextName(listField(space, 'blocks'), 'Block ')
+  // A new block has no title until one is typed (its paragraph may come first): see `simpleSpaceTitle`.
+  const name = req.name ?? ''
   const model = createElement('SimpleSpaceBlock', { name, ...(req.kind === 'SimpleSpaceSquareBlock' ? { square: true } : {}) })
   const inner = createElement<Diagram>('SimpleSpaceDiagram', { name })
   nest(model, inner)

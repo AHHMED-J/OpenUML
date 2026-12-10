@@ -175,7 +175,8 @@ function gestureChange(g: Gesture, env: DiagramEnv, layout: DiagramLayout): (() 
     case 'move':
       return g.moved ? () => moveSelection(env, g.ids, g.dx, g.dy, g.recontain ? { container: g.container } : undefined, layout, { alone: g.alone }) : null
     case 'resize':
-      return g.rect !== g.box ? () => resizeNode(env, g.id, g.rect) : null
+      // The original box is passed too, so the hooks (text scaling) run in the live preview as well.
+      return g.rect !== g.box ? () => resizeNode(env, g.id, g.rect, g.box) : null
     case 'divider':
       return g.moved ? () => resizeSubView(env, g.divider.viewId, g.y - g.divider.top) : null
     case 'edge-shift':
