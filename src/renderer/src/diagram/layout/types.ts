@@ -48,10 +48,10 @@ export interface EditRegion {
   readonly font: Font
   readonly multiline?: boolean
   /**
-   * Edit right where the text is: no border or background, text centered in `box` in this color
-   * (Simple Space blocks).
+   * Edit right where the text is: no frame, text centered in `box` in this color over `background` (which
+   * hides the text drawn underneath; Simple Space blocks).
    */
-  readonly inPlace?: { readonly color: string }
+  readonly inPlace?: { readonly color: string; readonly background?: string }
 }
 
 /** One line of text placed in a box. */

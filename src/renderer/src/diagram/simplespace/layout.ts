@@ -98,7 +98,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       const top = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0)
       const left = box.left + PAD
       const width = Math.max(0, box.width - PAD * 2)
-      const inPlace = { color: style.fontColor }
+      const inPlace = { color: style.fontColor, background: style.fillColor }
       const regions: EditRegion[] = []
       // An empty block offers its title; a block with a paragraph only edits that paragraph.
       if (c.t.length > 0 || c.b.length === 0) {

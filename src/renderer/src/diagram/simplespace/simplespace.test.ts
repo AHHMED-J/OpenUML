@@ -416,3 +416,15 @@ describe('an infinite canvas', () => {
     expect((node?.data as BlockData).scale).toBe(2)
   })
 })
+
+describe('editing text in place', () => {
+  it('covers the text drawn under the editor with the block color', () => {
+    const { repository, engine, diagram, block } = setup()
+    const v = block(diagram, 0, 0)
+    engine.transact('color', (b) => b.set(v, 'fillColor', '#ffeeaa'))
+    const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
+    const regions = layout.nodes.get(v._id)?.regions ?? []
+    expect(regions.length).toBeGreaterThan(0)
+    for (const r of regions) expect(r.inPlace?.background).toBe('#ffeeaa')
+  })
+})

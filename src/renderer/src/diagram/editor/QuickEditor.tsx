@@ -19,7 +19,7 @@ export interface QuickEditState {
   readonly font: Font
   readonly multiline: boolean
   /** Draws no frame: the text is edited in place, centered, in this color. */
-  readonly inPlace?: { readonly color: string }
+  readonly inPlace?: { readonly color: string; readonly background?: string }
 }
 
 export type QuickEditAction = 'commit' | 'add-item' | 'add-operation' | 'previous' | 'next'
@@ -116,7 +116,8 @@ export function QuickEditor({ state, zoom, onCommit, onCancel }: QuickEditorProp
     fontWeight: isBold(font) ? 'bold' : 'normal',
     fontStyle: isItalic(font) ? 'italic' : 'normal',
     color: inPlace ? inPlace.color : editorText,
-    background: inPlace ? 'transparent' : editorField,
+    // In place, the field takes the color behind the text so the text drawn underneath does not show through (it would read as a doubled shadow).
+    background: inPlace ? (inPlace.background ?? 'transparent') : editorField,
     border: inPlace ? 'none' : `1px solid ${invalid ? '#e5484d' : '#4f99ff'}`,
     outline: 'none',
     borderRadius: 2,
@@ -139,7 +140,7 @@ export function QuickEditor({ state, zoom, onCommit, onCancel }: QuickEditorProp
       setText(e.target.value)
       setInvalid(false)
     },
-    className: 'ou-quick-edit'
+    className: inPlace ? 'ou-quick-edit ou-quick-edit--in-place' : 'ou-quick-edit'
   }
   return state.multiline ? <textarea {...common} /> : <input type="text" {...common} />
 }

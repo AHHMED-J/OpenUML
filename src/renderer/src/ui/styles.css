@@ -2500,3 +2500,12 @@ button.space-crumb:hover {
 .space-image .button {
   cursor: pointer;
 }
+
+/* Text edited in place on a block: the selected text reads as normal editing (a light blue band, the text keeps its color). */
+.ou-quick-edit--in-place::selection {
+  background: rgba(79, 153, 255, 0.35);
+  color: inherit;
+}
+.ou-quick-edit--in-place {
+  caret-color: currentColor;
+}
