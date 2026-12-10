@@ -156,6 +156,8 @@ export function DiagramArea(): React.JSX.Element {
           // The diagram editor may show its own menu (it then prevents the default).
           if (e.defaultPrevented || !activeId) return
           e.preventDefault()
+          // The reader view has no editing menu.
+          if (reader) return
           uiStore.getState().openContextMenu({ x: e.clientX, y: e.clientY, menu: 'canvas' })
         }}
       >
