@@ -1,0 +1,119 @@
+/**
+ * A branch of a T: a line that hangs on another line (its start is on that line, at the column of its
+ * block), stays vertical, and stays on the line's extent. Saved as a plain anchor, so old files still open.
+ */
+import { describe, expect, it } from 'vitest'
+import { createDiagram, createEdge, createNode, ModelEngine } from '../../commands'
+import { createDefaultProject, Repository, type Diagram, type EdgeView, type Elem, type View } from '../../model'
+import { readMdj, writeMdj } from '../../format/mdj'
+import { FixedWidthTextMeasurer } from '../core'
+import { computeDiagramLayout } from '../layout/layoutDiagram'
+import { ensureNotations } from '../notations'
+import { dependsOn, mayHangOn } from './connections'
+
+const EPS = 1e-6
+const measurer = new FixedWidthTextMeasurer()
+
+function setup() {
+  ensureNotations()
+  const repository = new Repository(createDefaultProject())
+  const engine = new ModelEngine(repository)
+  const project = repository.project as Elem
+  const diagram = createDiagram(engine, 'SimpleSpaceDiagram', project).diagram as Diagram
+  const block = (left: number, top: number): View => createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left, top, width: 160, height: 90 }).view as View
+  const line = (tail: View, head: View): EdgeView => createEdge(engine, { kind: 'SimpleSpaceConnection', diagram, tail, head }).view as EdgeView
+  const layout = () => computeDiagramLayout(diagram, repository, measurer)
+  return { repository, engine, diagram, project, block, line, layout }
+}
+
+/** A T: A—B horizontal (A's center y = B's = 45), block C below, its branch hangs on A—B. */
+function tee() {
+  const t = setup()
+  const a = t.block(0, 0)
+  const b = t.block(400, 0)
+  const trunk = t.line(a, b)
+  const c = t.block(200, 200) // center x = 280
+  const branch = t.line(a, c) // saved with a block end (the old reading); its start is set to the trunk
+  t.engine.transact('hang', (bl) => bl.set(branch, 'tailAnchor', `on:${trunk._id}`))
+  return { ...t, a, b, c, trunk, branch }
+}
+
+const start = (t: ReturnType<typeof tee>) => t.layout().edges.get(t.branch._id)?.points[0]
+const end = (t: ReturnType<typeof tee>) => {
+  const points = t.layout().edges.get(t.branch._id)?.points ?? []
+  return points[points.length - 1]
+}
+
+describe('a branch of a T', () => {
+  it('starts on the line, at the column of its block', () => {
+    const t = tee()
+    expect(start(t)?.x).toBeCloseTo(280, 3)
+    expect(start(t)?.y).toBeCloseTo(45, 3)
+  })
+
+  it('stays vertical: its end is in the same column', () => {
+    const t = tee()
+    expect(end(t)?.x).toBeCloseTo(280, 3)
+  })
+
+  it('stops at the start of the line when its block is far to the left', () => {
+    const t = tee()
+    t.engine.transact('move c', (bl) => bl.set(t.c, 'left', -600))
+    expect(start(t)?.x).toBeCloseTo(160, 3)
+  })
+
+  it('stops at the end of the line when its block is far to the right', () => {
+    const t = tee()
+    t.engine.transact('move c', (bl) => bl.set(t.c, 'left', 900))
+    expect(start(t)?.x).toBeCloseTo(400, 3)
+  })
+
+  it('moving its block up or down only changes the length of the branch', () => {
+    const t = tee()
+    const before = start(t)
+    t.engine.transact('move c', (bl) => bl.set(t.c, 'top', 400))
+    expect(start(t)?.x).toBeCloseTo(before?.x ?? 0, 3)
+    expect(start(t)?.y).toBeCloseTo(before?.y ?? 0, 3)
+    expect(end(t)?.x).toBeCloseTo(280, 3)
+  })
+
+  it('follows the line when its blocks move', () => {
+    const t = tee()
+    // B moved left: the line now runs from A's right side (160) to B's left side (200).
+    t.engine.transact('move b', (bl) => bl.set(t.b, 'left', 200))
+    expect(start(t)?.x).toBeGreaterThanOrEqual(160 - EPS)
+    expect(start(t)?.x).toBeLessThanOrEqual(200 + EPS)
+    expect(end(t)?.x).toBeCloseTo(start(t)?.x ?? 0, 3)
+  })
+
+  it('refuses a cycle: a line cannot hang on a branch of itself', () => {
+    const t = tee()
+    const ctx = { repository: t.repository }
+    expect(mayHangOn(t.branch, t.branch, ctx)).toBe(false)
+    expect(mayHangOn(t.trunk, t.branch, ctx)).toBe(false)
+    expect(dependsOn(t.branch, t.trunk._id, ctx)).toBe(true)
+    expect(mayHangOn(t.branch, t.trunk, ctx)).toBe(true)
+  })
+
+  it('without its line, a branch routes like a plain line (nothing is lost)', () => {
+    const t = tee()
+    t.engine.transact('lose line', (bl) => bl.set(t.branch, 'tailAnchor', 'on:missing-line'))
+    const points = t.layout().edges.get(t.branch._id)?.points ?? []
+    expect(points.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('saves and reopens with the branch still hanging on its line', () => {
+    const t = tee()
+    const text = writeMdj(t.project)
+    const { repository } = readMdj(text)
+    const reopened = repository.get(t.branch._id) as EdgeView
+    expect(reopened['tailAnchor']).toBe(`on:${t.trunk._id}`)
+  })
+
+  it('undo puts the branch back on its block', () => {
+    const t = tee()
+    expect(t.branch['tailAnchor']).toBe(`on:${t.trunk._id}`)
+    t.engine.undo()
+    expect(t.branch['tailAnchor']).not.toBe(`on:${t.trunk._id}`)
+  })
+})

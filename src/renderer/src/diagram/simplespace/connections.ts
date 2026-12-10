@@ -45,6 +45,12 @@ export function borderAnchor(box: Rect, p: Point): Point {
   return { x: round(x), y: round(y) }
 }
 
+/** The center of a block's box, or the origin when the block has no layout. */
+function centerOf(block: View | null, ctx: LayoutContext): Point {
+  const box = block ? ctx.nodeLayout(block._id)?.box : undefined
+  return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: 0, y: 0 }
+}
+
 function format(a: Point): string {
   return `${a.x},${a.y}`
 }
@@ -82,16 +88,74 @@ export function borderPointToward(from: Point, to: Point, box: Rect): Point | nu
   return t0 > 0 ? { x: from.x + dx * t0, y: from.y + dy * t0 } : null
 }
 
+/** Prefix of a tail anchor that hangs the line on another line (a branch of a T): `on:<connection id>`. */
+const ON_LINE = 'on:'
+
+/** The connection a branch hangs on, or null for a line that ends on blocks. */
+function hangsOn(edge: EdgeView): string | null {
+  const v = edge[FIELD.tail]
+  return typeof v === 'string' && v.startsWith(ON_LINE) ? v.slice(ON_LINE.length) : null
+}
+
+/** Whether `edge` depends on the connection `target` (directly or through other branches). Deep chains count as a cycle. */
+export function dependsOn(edge: EdgeView, target: string, ctx: Pick<LayoutContext, 'repository'>, depth = 0): boolean {
+  if (depth > MAX_DEPTH) return true
+  const id = hangsOn(edge)
+  if (id === null) return false
+  if (id === target) return true
+  const parent = ctx.repository.get(id) as EdgeView | undefined
+  return parent ? dependsOn(parent, target, ctx, depth + 1) : false
+}
+
+const MAX_DEPTH = 16
+
+/**
+ * Whether the branch `edge` may hang on the line `parent`: not itself, and no cycle (`parent` must not
+ * depend on `edge`).
+ */
+export function mayHangOn(edge: EdgeView, parent: EdgeView, ctx: Pick<LayoutContext, 'repository'>): boolean {
+  return parent._id !== edge._id && !dependsOn(parent, edge._id, ctx)
+}
+
+/** The point of a line's route at the column (or row) of `x` (or `y`), clamped to the line's extent: where a branch meets it. */
+function meetPoint(line: readonly Point[], at: Point): Point | null {
+  const first = line[0]
+  const last = line[line.length - 1]
+  if (!first || !last || line.length < 2) return null
+  if (Math.abs(last.x - first.x) >= Math.abs(last.y - first.y)) {
+    const x = Math.min(Math.max(at.x, Math.min(first.x, last.x)), Math.max(first.x, last.x))
+    const t = last.x === first.x ? 0 : (x - first.x) / (last.x - first.x)
+    return { x, y: first.y + t * (last.y - first.y) }
+  }
+  const y = Math.min(Math.max(at.y, Math.min(first.y, last.y)), Math.max(first.y, last.y))
+  const t = last.y === first.y ? 0 : (y - first.y) / (last.y - first.y)
+  return { x: first.x + t * (last.x - first.x), y }
+}
+
 /** The route of a connection: the automatic one with its ends on the blocks' borders, or at their pinned anchors. */
-export function routeConnection(edge: EdgeView, ctx: LayoutContext): RoutedEdge {
+export function routeConnection(edge: EdgeView, ctx: LayoutContext, depth = 0): RoutedEdge {
   const routed = routeEdgeView(edge, ctx)
   const points = [...routed.points]
   if (points.length < 2) return routed
+  // A branch of a T: its start is where its block's column (or row) meets the line it hangs on.
+  const parentId = hangsOn(edge)
+  const parent = parentId !== null && depth < MAX_DEPTH ? (ctx.repository.get(parentId) as EdgeView | undefined) : undefined
+  const junction = parent && mayHangOn(edge, parent, ctx) ? meetPoint(routeConnection(parent, ctx, depth + 1).points, centerOf(edge.head, ctx)) : null
   for (const end of ['tail', 'head'] as const) {
+    if (end === 'tail' && junction) {
+      points[0] = junction
+      continue
+    }
     const anchor = parseAnchor(edge[FIELD[end]])
     const block = edge[end]
     const box = block ? ctx.nodeLayout(block._id)?.box : undefined
     if (!box) continue
+    if (end === 'head' && junction) {
+      // A branch stays vertical: from its start straight down (or up) to its block, even when the block is past the line's end.
+      const straight = { x: junction.x, y: box.top + box.height / 2 }
+      points[points.length - 1] = borderPointToward(junction, straight, box) ?? points[points.length - 1] ?? straight
+      continue
+    }
     const i = end === 'tail' ? 0 : points.length - 1
     if (anchor) {
       points[i] = { x: box.left + anchor.x * box.width, y: box.top + anchor.y * box.height }
