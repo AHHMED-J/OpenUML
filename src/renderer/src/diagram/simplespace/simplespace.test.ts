@@ -65,7 +65,7 @@ describe('creating a space', () => {
 
   it('has its own tools and no annotations', () => {
     const ids = palettesFor('SimpleSpaceDiagram').flatMap((g) => g.items.map((i) => i.id))
-    expect(ids).toEqual(['simplespace-block', 'simplespace-square', 'simplespace-connection', 'simplespace-arrow'])
+    expect(ids).toEqual(['simplespace-block', 'simplespace-square', 'simplespace-note', 'simplespace-connection', 'simplespace-arrow'])
     expect(palettesFor('UMLClassDiagram').flatMap((g) => g.items.map((i) => i.id))).not.toContain('simplespace-block')
   })
 })

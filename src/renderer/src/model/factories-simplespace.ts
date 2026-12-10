@@ -9,8 +9,11 @@ import type { Bounds, Diagram, Elem, NodeView, Point, View } from './types'
 import { buildGeneralEdgeView, centerOf, createElement, nextName } from './view-builders'
 import { listField, ownedElementsOf } from './fields'
 
-export type SimpleSpaceNodeKind = 'SimpleSpaceBlock' | 'SimpleSpaceSquareBlock'
+export type SimpleSpaceNodeKind = 'SimpleSpaceBlock' | 'SimpleSpaceSquareBlock' | 'SimpleSpaceNote'
 export type SimpleSpaceEdgeKind = 'SimpleSpaceConnection' | 'SimpleSpaceArrow'
+
+/** Fill of a new note (yellow, like a sticky note); the block color can change it later. */
+export const SIMPLESPACE_NOTE_FILL = '#fff3a0'
 
 /** Default size of a new block (diagram units). */
 export const SIMPLESPACE_BLOCK_SIZE = [160, 90] as const
@@ -28,6 +31,13 @@ export const SIMPLESPACE_NODE_KINDS = {
     viewType: 'SimpleSpaceBlockView',
     field: 'blocks',
     size: SIMPLESPACE_BLOCK_SIZE
+  },
+  SimpleSpaceNote: {
+    modelType: 'SimpleSpaceBlock',
+    modelInit: { note: true },
+    viewType: 'SimpleSpaceBlockView',
+    field: 'blocks',
+    size: SIMPLESPACE_BLOCK_SIZE
   }
 } as const
 
@@ -38,7 +48,7 @@ export const SIMPLESPACE_EDGE_KINDS = {
 } as const
 
 export function isSimpleSpaceNodeKind(kind: string): kind is SimpleSpaceNodeKind {
-  return kind === 'SimpleSpaceBlock' || kind === 'SimpleSpaceSquareBlock'
+  return kind === 'SimpleSpaceBlock' || kind === 'SimpleSpaceSquareBlock' || kind === 'SimpleSpaceNote'
 }
 
 export function isSimpleSpaceEdgeKind(kind: string): kind is SimpleSpaceEdgeKind {
@@ -106,10 +116,11 @@ export function planSimpleSpaceBlock(req: NodeRequest): CreationPlan {
   }
   // A new block has no title until one is typed (its paragraph may come first): see `simpleSpaceTitle`.
   const name = req.name ?? ''
-  const model = createElement('SimpleSpaceBlock', { name, ...(req.kind === 'SimpleSpaceSquareBlock' ? { square: true } : {}) })
+  const note = req.kind === 'SimpleSpaceNote'
+  const model = createElement('SimpleSpaceBlock', { name, ...(req.kind === 'SimpleSpaceSquareBlock' ? { square: true } : {}), ...(note ? { note: true } : {}) })
   const inner = createElement<Diagram>('SimpleSpaceDiagram', { name })
   nest(model, inner)
-  const view = createElement<NodeView>('SimpleSpaceBlockView', { model, ...bounds })
+  const view = createElement<NodeView>('SimpleSpaceBlockView', { model, ...bounds, ...(note ? { fillColor: SIMPLESPACE_NOTE_FILL } : {}) })
   const insertions: Insertion[] = [
     { owner: space, field: 'blocks', element: model },
     { owner: req.diagram, field: 'ownedViews', element: view }

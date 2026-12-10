@@ -42,6 +42,7 @@ const BY_KIND: Readonly<Record<string, ToolColor>> = {
   RADRole: 'package',
   SimpleSpaceBlock: 'classifier',
   SimpleSpaceSquareBlock: 'classifier',
+  SimpleSpaceNote: 'classifier',
   // Use cases.
   Actor: 'usecase',
   UseCase: 'usecase',

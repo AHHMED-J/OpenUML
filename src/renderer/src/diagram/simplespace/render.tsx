@@ -13,6 +13,21 @@ export function BlockNode({ layout }: { layout: NodeLayout<BlockData> }): React.
   if (data.bare && data.image) {
     return <image href={data.image.href} x={box.left} y={box.top} width={box.width} height={box.height} preserveAspectRatio="xMidYMid meet" />
   }
+  if (data.note) {
+    // A note: a rectangle with its bottom-right corner folded.
+    const f = Math.min(box.width, box.height) * 0.18
+    const r = box.left + box.width
+    const b = box.top + box.height
+    const outline = `M${box.left} ${box.top}H${r}V${b - f}L${r - f} ${b}H${box.left}Z`
+    const fold = `M${r - f} ${b}V${b - f}H${r}Z`
+    return (
+      <g>
+        <path d={outline} fill={style.fillColor} stroke={style.lineColor} strokeWidth={1.5 * data.scale} strokeLinejoin="round" />
+        <path d={fold} fill="rgba(0,0,0,0.12)" stroke={style.lineColor} strokeWidth={1 * data.scale} strokeLinejoin="round" />
+        <SvgLines lines={data.lines} color={style.fontColor} />
+      </g>
+    )
+  }
   return (
     <g>
       <path d={roundedRectPath(box, data.square ? 0 : RADIUS * data.scale)} fill={style.fillColor} stroke={style.lineColor} strokeWidth={1.5 * data.scale} />

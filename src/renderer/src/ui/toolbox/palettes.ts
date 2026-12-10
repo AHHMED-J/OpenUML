@@ -390,6 +390,7 @@ export const PALETTES: readonly PaletteGroup[] = [
     items: [
       node('simplespace-block', 'Rounded block', 'SimpleSpaceBlock'),
       node('simplespace-square', 'Square block', 'SimpleSpaceSquareBlock'),
+      node('simplespace-note', 'Note', 'SimpleSpaceNote'),
       edge('simplespace-connection', 'Line', 'SimpleSpaceConnection'),
       edge('simplespace-arrow', 'Arrow', 'SimpleSpaceArrow')
     ]

@@ -17,6 +17,8 @@ import { SIMPLESPACE_TITLE_SYNTAX } from './quickEdit'
 export interface BlockData {
   readonly lines: readonly TextLine[]
   readonly square: boolean
+  /** A note: text only, with a folded corner. */
+  readonly note?: boolean
   /** The picture and where it is drawn (above the text), when the block has one. */
   readonly image?: { readonly href: string; readonly box: Rect }
   /** Blocks inside this one (shown as a small badge). */
@@ -55,7 +57,9 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   const model = view.model
   // While the text is typed in place, the typed text is the text (see `liveText.ts`).
   const live = liveTextOf(view._id)
-  const title = live?.['name'] ?? (typeof model?.['name'] === 'string' ? (model['name'] as string) : '')
+  // A note is text only: its title is never shown or edited.
+  const note = model?.['note'] === true
+  const title = note ? '' : (live?.['name'] ?? (typeof model?.['name'] === 'string' ? (model['name'] as string) : ''))
   const body = live?.['body'] ?? (typeof model?.['body'] === 'string' ? (model['body'] as string) : '')
   const frozenSize = frozenTextSize(view._id)
   const square = model?.['square'] === true
@@ -140,7 +144,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       place(c.title, c.titleFont, c.titleHeight)
       y += c.gap
       place(c.body, c.bodyFont, c.lineHeight)
-      return { lines, square, inside, scale: k, ...(picture && s.image ? { image: { href: picture, box: s.image } } : {}) }
+      return { lines, square, inside, scale: k, ...(note ? { note: true } : {}), ...(picture && s.image ? { image: { href: picture, box: s.image } } : {}) }
     },
     regions: (box): EditRegion[] => {
       if (!model) return []
@@ -151,6 +155,11 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       const left = box.left + pad
       const width = Math.max(0, box.width - pad * 2)
       const inPlace = { color: style.fontColor, background: style.fillColor }
+      if (note) {
+        // A note has one region: its text (no title to edit).
+        const rows = Math.max(1, c.body.length)
+        return [{ box: { left, top, width, height: rows * c.lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: c.bodyFont, multiline: true, inPlace, lineHeight: c.lineHeight }]
+      }
       const regions: EditRegion[] = []
       const titleRows = c.title.length
       const { titleHeight, lineHeight, titleFont: tFont, bodyFont: bFont } = c
