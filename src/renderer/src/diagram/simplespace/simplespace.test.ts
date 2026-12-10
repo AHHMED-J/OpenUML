@@ -12,6 +12,7 @@ import {
   walk,
   type Diagram,
   type Elem,
+  type EdgeView as EdgeViewLike,
   type NodeView,
   type View
 } from '../../model'
@@ -22,6 +23,8 @@ import { FixedWidthTextMeasurer } from '../core'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
 import type { BlockData } from './layout'
 import { imageOf } from './image'
+import { borderAnchor, parseAnchor } from './connections'
+import { reconnectEnd } from '../editor/actions'
 import { ensureNotations } from '../notations'
 import { crumbsOf, isSimpleSpaceDiagram, openTargetOf, parentDiagramOf } from './navigation'
 
@@ -218,6 +221,64 @@ describe('pictures in blocks', () => {
     t.engine.transact('Picture', (b) => b.set(v.model as Elem, 'image', PNG))
     const back = readMdj(writeMdj(t.project))
     expect((Array.from(walk(back.project)).find((e) => e._type === 'SimpleSpaceBlock') as Elem)['image']).toBe(PNG)
+  })
+})
+
+describe('moving the end of a line', () => {
+  const lay = (t: ReturnType<typeof setup>) => computeDiagramLayout(t.diagram, t.repository, new FixedWidthTextMeasurer())
+  const env = (t: ReturnType<typeof setup>) => ({ engine: t.engine, diagram: t.diagram, measurer: new FixedWidthTextMeasurer() })
+
+  it('pins an end to the nearest point of the border', () => {
+    const box = { left: 100, top: 100, width: 200, height: 100 }
+    expect(borderAnchor(box, { x: 200, y: 90 })).toEqual({ x: 0.5, y: 0 })
+    expect(borderAnchor(box, { x: 310, y: 150 })).toEqual({ x: 1, y: 0.5 })
+    expect(borderAnchor(box, { x: 110, y: 150 })).toEqual({ x: 0, y: 0.5 })
+    expect(borderAnchor(box, { x: 200, y: 190 })).toEqual({ x: 0.5, y: 1 })
+    expect(parseAnchor('0.5,0')).toEqual({ x: 0.5, y: 0 })
+    expect(parseAnchor('')).toBeNull()
+    expect(parseAnchor('2,0')).toBeNull()
+  })
+
+  it('moves an end along the same block, and it follows the block', () => {
+    const t = setup()
+    const a = t.block(t.diagram, 0, 0) as NodeView
+    const b = t.block(t.diagram, 400, 0) as NodeView
+    const line = createEdge(t.engine, { kind: 'SimpleSpaceArrow', diagram: t.diagram, tail: a, head: b }).view as View
+    expect(reconnectEnd(env(t), line._id, 'tail', a._id, { x: 80, y: 0 })).toBe(true)
+    expect(line['tailAnchor']).toBe('0.5,0')
+    let points = lay(t).edges.get(line._id)!.points
+    expect(points[0]).toEqual({ x: 80, y: 0 })
+    // The same point again changes nothing.
+    expect(reconnectEnd(env(t), line._id, 'tail', a._id, { x: 80, y: 3 })).toBe(false)
+    t.engine.transact('Move', (x) => x.set(a, 'left', 50))
+    points = lay(t).edges.get(line._id)!.points
+    expect(points[0]).toEqual({ x: 130, y: 0 })
+    t.engine.undo()
+    t.engine.undo()
+    expect(line['tailAnchor']).toBe('')
+  })
+
+  it('moves an end to another block of the same level', () => {
+    const t = setup()
+    const a = t.block(t.diagram, 0, 0)
+    const b = t.block(t.diagram, 400, 0)
+    const c = t.block(t.diagram, 400, 300) as NodeView
+    const line = createEdge(t.engine, { kind: 'SimpleSpaceArrow', diagram: t.diagram, tail: a, head: b }).view as View
+    expect(reconnectEnd(env(t), line._id, 'head', c._id, { x: 480, y: 290 })).toBe(true)
+    expect((line as EdgeViewLike).head).toBe(c)
+    expect(line.model?.['target']).toBe(c.model)
+    expect(line['headAnchor']).toBe('0.5,0')
+  })
+
+  it('keeps the pinned ends in the file', () => {
+    const t = setup()
+    const a = t.block(t.diagram, 0, 0) as NodeView
+    const b = t.block(t.diagram, 400, 0)
+    const line = createEdge(t.engine, { kind: 'SimpleSpaceConnection', diagram: t.diagram, tail: a, head: b }).view as View
+    reconnectEnd(env(t), line._id, 'tail', a._id, { x: 160, y: 40 })
+    const back = readMdj(writeMdj(t.project))
+    const view = Array.from(walk(back.project)).find((e) => e._type === 'SimpleSpaceConnectionView') as Elem
+    expect(view['tailAnchor']).toBe('1,0.444')
   })
 })
 

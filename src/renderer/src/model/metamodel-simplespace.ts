@@ -20,7 +20,8 @@ const SIMPLESPACE_MODEL_TYPES: TypeDef[] = [
 const SIMPLESPACE_VIEW_TYPES: TypeDef[] = [
   t('SimpleSpaceDiagram', 'Diagram'),
   t('SimpleSpaceBlockView', 'NodeView'),
-  t('SimpleSpaceConnectionView', 'UMLGeneralEdgeView')
+  // A pinned end is "x,y" as fractions of the block's box (empty = where the line meets the border).
+  t('SimpleSpaceConnectionView', 'UMLGeneralEdgeView', [str('tailAnchor', ''), str('headAnchor', '')])
 ]
 
 export const SIMPLESPACE_TYPES: TypeDef[] = [...SIMPLESPACE_MODEL_TYPES, ...SIMPLESPACE_VIEW_TYPES]

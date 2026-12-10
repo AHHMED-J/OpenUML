@@ -1,0 +1,86 @@
+/**
+ * Where a Simple Space connection meets its blocks. By default an end is where the line toward the
+ * other block crosses the border; dragging an end onto a block (the same one or another) pins it to
+ * that point of the border. A pinned end is stored as a fraction of the block's box ("0.5,0"), so it
+ * follows the block when it moves or is resized.
+ */
+import type { EdgeView, Point, View } from '../../model'
+import { isKindOf } from '../../model'
+import type { Rect } from '../core'
+import { withGeometry, layoutOf, type DiagramEnv } from '../editor/actions'
+import { routeEdgeView, type RoutedEdge } from '../layout/edges'
+import type { LayoutContext } from '../layout/types'
+
+const FIELD = { tail: 'tailAnchor', head: 'headAnchor' } as const
+
+/** A pinned end as fractions of the block's box, or null while the end is automatic. */
+export function parseAnchor(value: unknown): Point | null {
+  if (typeof value !== 'string') return null
+  const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(value)
+  if (!m) return null
+  const x = Number(m[1])
+  const y = Number(m[2])
+  return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null
+}
+
+/** The point of the border of `box` closest to `p` (a point inside is pushed out to the nearest side), as fractions of the box. */
+export function borderAnchor(box: Rect, p: Point): Point {
+  const w = Math.max(1, box.width)
+  const h = Math.max(1, box.height)
+  let x = Math.min(1, Math.max(0, (p.x - box.left) / w))
+  let y = Math.min(1, Math.max(0, (p.y - box.top) / h))
+  const inside = p.x >= box.left && p.x <= box.left + box.width && p.y >= box.top && p.y <= box.top + box.height
+  if (inside) {
+    // Distances (in diagram units) to the four sides.
+    const sides: Array<[number, () => void]> = [
+      [x * w, () => (x = 0)],
+      [(1 - x) * w, () => (x = 1)],
+      [y * h, () => (y = 0)],
+      [(1 - y) * h, () => (y = 1)]
+    ]
+    sides.sort((a, b) => a[0] - b[0])
+    sides[0]?.[1]()
+  }
+  const round = (n: number): number => Math.round(n * 1000) / 1000
+  return { x: round(x), y: round(y) }
+}
+
+function format(a: Point): string {
+  return `${a.x},${a.y}`
+}
+
+/** The route of a connection: the automatic one with its pinned ends moved to their anchors. */
+export function routeConnection(edge: EdgeView, ctx: LayoutContext): RoutedEdge {
+  const routed = routeEdgeView(edge, ctx)
+  const points = [...routed.points]
+  if (points.length < 2) return routed
+  for (const end of ['tail', 'head'] as const) {
+    const anchor = parseAnchor(edge[FIELD[end]])
+    const block = edge[end]
+    const box = block ? ctx.nodeLayout(block._id)?.box : undefined
+    if (!anchor || !box) continue
+    points[end === 'tail' ? 0 : points.length - 1] = { x: box.left + anchor.x * box.width, y: box.top + anchor.y * box.height }
+  }
+  return { ...routed, points }
+}
+
+/**
+ * Reconnects one end of a connection to a block at `at` (the editor's reconnect hook): the end goes to
+ * the nearest point of that block's border, on the same block or on another one at the same level.
+ */
+export function reconnectConnection(env: DiagramEnv, edge: EdgeView, end: 'tail' | 'head', view: View, at: Point | undefined): boolean | undefined {
+  if (!at || !isKindOf(view.model, 'SimpleSpaceBlock')) return undefined
+  const box = layoutOf(env).nodes.get(view._id)?.box
+  if (!box) return false
+  const anchor = format(borderAnchor(box, at))
+  const same = (end === 'tail' ? edge.tail : edge.head) === view
+  if (same && edge[FIELD[end]] === anchor) return false
+  withGeometry(env, same ? 'Move Line End' : 'Reconnect', (b) => {
+    if (!same) {
+      b.set(edge, end, view)
+      if (edge.model) b.set(edge.model, end === 'tail' ? 'source' : 'target', view.model)
+    }
+    b.set(edge, FIELD[end], anchor)
+  })
+  return true
+}

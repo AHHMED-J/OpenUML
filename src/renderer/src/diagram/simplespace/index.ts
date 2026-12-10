@@ -4,6 +4,7 @@
  * rest of the block enters it (`openTarget` = the block's inner diagram, see `navigation.ts`).
  */
 import { registerDiagramHooks } from '../editor/actions'
+import { reconnectConnection, routeConnection } from './connections'
 import { buildEdgeLayout } from '../layout/edges'
 import { registerEdgeNotation, registerNodeNotation } from '../render/registry'
 import { layoutBlock } from './layout'
@@ -15,7 +16,7 @@ export * from './navigation'
 
 export function registerSimpleSpaceNotations(): void {
   registerSimpleSpaceQuickEdit()
-  registerDiagramHooks('SimpleSpaceDiagram', { longCanvas: true, zoomLimits: { min: 0.02, max: 8 } })
+  registerDiagramHooks('SimpleSpaceDiagram', { longCanvas: true, zoomLimits: { min: 0.02, max: 8 }, reconnect: reconnectConnection, liveReconnect: true })
   registerNodeNotation('SimpleSpaceBlockView', { layout: layoutBlock, Render: BlockNode, openTarget: openTargetOf })
   registerEdgeNotation('SimpleSpaceConnectionView', {
     connectKind: 'SimpleSpaceConnection',
@@ -26,7 +27,8 @@ export function registerSimpleSpaceNotations(): void {
           dash: 'solid',
           tailEnd: { style: 'flat' },
           headEnd: { style: arrow ? 'solidArrow' : 'flat' },
-          labels: []
+          labels: [],
+          routed: routeConnection(edge, ctx)
         }),
         nameless: true
       }
