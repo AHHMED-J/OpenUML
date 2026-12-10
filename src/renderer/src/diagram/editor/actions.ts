@@ -78,6 +78,8 @@ export interface DiagramHooks {
   addPicture?(env: DiagramEnv, layout: DiagramLayout, url: string, at: Point, natural: { readonly width: number; readonly height: number }): string | null
   /** A node was resized from `from` to `to` (inside the same operation): e.g. its text grows with it. */
   resized?(b: OperationBuilder, env: DiagramEnv, view: NodeView, from: Rect, to: Rect): void
+  /** Typing in place makes the node grow to hold its text (the layout reads the typed text, see `liveText.ts`). */
+  growsWithText?: boolean
   /** Handles the delete gesture; returns the views it left to the default deletion. */
   deleteViews?(env: DiagramEnv, views: readonly View[]): View[]
   /** Reconnects an edge end (`at`: where it was released); `undefined` = use the default. */

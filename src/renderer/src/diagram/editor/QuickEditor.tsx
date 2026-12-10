@@ -32,6 +32,8 @@ export interface QuickEditorProps {
   /** Applies the text; returns false when it does not parse (the editor then stays open). */
   readonly onCommit: (text: string, action: QuickEditAction) => boolean
   readonly onCancel: () => void
+  /** Every change of the text (each key), before it is committed. */
+  readonly onTextChange?: (text: string) => void
 }
 
 function hintFor(target: EditTarget): string {
@@ -51,7 +53,7 @@ function hintFor(target: EditTarget): string {
   }
 }
 
-export function QuickEditor({ state, zoom, onCommit, onCancel }: QuickEditorProps): React.JSX.Element {
+export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: QuickEditorProps): React.JSX.Element {
   const { editorText, editorField } = useCanvasPalette()
   const [text, setText] = useState(state.text)
   const [invalid, setInvalid] = useState(false)
@@ -145,6 +147,7 @@ export function QuickEditor({ state, zoom, onCommit, onCancel }: QuickEditorProp
     onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setText(e.target.value)
+      onTextChange?.(e.target.value)
       setInvalid(false)
     },
     className: inPlace ? 'ou-quick-edit ou-quick-edit--in-place' : 'ou-quick-edit'

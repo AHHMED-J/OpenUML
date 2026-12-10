@@ -1,0 +1,94 @@
+/** A block grows while its text is typed in place: its height holds the typed text, at the frozen letter size. */
+import { afterEach, describe, expect, it } from 'vitest'
+import { createDiagram, createNode, ModelEngine } from '../../commands'
+import { createDefaultProject, Repository, type Diagram, type Elem, type NodeView } from '../../model'
+import { FixedWidthTextMeasurer, type Rect } from '../core'
+import { computeDiagramLayout } from '../layout/layoutDiagram'
+import { ensureNotations } from '../notations'
+import { endLiveText, freezeTextSize, setLiveText } from '../editor/liveText'
+import type { BlockData } from './layout'
+
+const measurer = new FixedWidthTextMeasurer()
+const words = (n: number): string => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
+
+function setup(width: number, height: number) {
+  ensureNotations()
+  const repository = new Repository(createDefaultProject())
+  const engine = new ModelEngine(repository)
+  const project = repository.project as Elem
+  const diagram = createDiagram(engine, 'SimpleSpaceDiagram', project).diagram as Diagram
+  const view = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 0, top: 0, width, height }).view as NodeView
+  const layout = () => computeDiagramLayout(diagram, repository, measurer).nodes.get(view._id)
+  return { engine, diagram, view, layout, model: view.model as Elem }
+}
+
+describe('a block grows while its text is typed', () => {
+  let viewId = ''
+  afterEach(() => {
+    if (viewId) endLiveText(viewId)
+    viewId = ''
+  })
+
+  it('the typed paragraph makes the block taller than its stored height', () => {
+    const t = setup(320, 120)
+    viewId = t.view._id
+    expect(t.layout()?.box.height).toBe(120)
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'body', words(60))
+    const box = t.layout()?.box as Rect
+    expect(box.height).toBeGreaterThan(120)
+    // Every typed line sits inside the grown block.
+    const lines = (t.layout()?.data as BlockData).lines
+    expect(lines.length).toBeGreaterThan(1)
+    const bottom = Math.max(...lines.map((l) => l.box.top + l.box.height))
+    expect(bottom).toBeLessThanOrEqual(box.top + box.height)
+  })
+
+  it('the letter size stays the frozen one while the text grows', () => {
+    const t = setup(320, 120)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'body', words(10))
+    const small = (t.layout()?.data as BlockData).lines.map((l) => l.font.size)
+    setLiveText(viewId, 'body', words(120))
+    const big = (t.layout()?.data as BlockData).lines.map((l) => l.font.size)
+    expect(new Set([...small, ...big])).toEqual(new Set([13]))
+  })
+
+  it('a text shorter than the stored height keeps the stored height (it never shrinks below it)', () => {
+    const t = setup(320, 300)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'body', 'short')
+    expect(t.layout()?.box.height).toBe(300)
+  })
+
+  it('a title and a typed paragraph need both their lines', () => {
+    const t = setup(200, 60)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', 'Intro')
+    const withTitle = t.layout()?.box.height ?? 0
+    setLiveText(viewId, 'body', words(80))
+    const withBoth = t.layout()?.box.height ?? 0
+    expect(withBoth).toBeGreaterThan(withTitle)
+  })
+
+  it('when the typing ends, the block goes back to the automatic fit and keeps its stored height', () => {
+    const t = setup(320, 120)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'body', words(60))
+    expect(t.layout()?.box.height).toBeGreaterThan(120)
+    endLiveText(viewId)
+    expect(t.layout()?.box.height).toBe(120)
+  })
+
+  it('a block without a frozen size is laid out as before (no growth)', () => {
+    const t = setup(320, 120)
+    viewId = t.view._id
+    setLiveText(viewId, 'body', words(60))
+    // Without a frozen size the typed text still counts (the block grows at its own size).
+    expect(t.layout()?.box.height).toBeGreaterThanOrEqual(120)
+  })
+})

@@ -84,6 +84,7 @@ import { bandSelection, hitTestDiagram, type DiagramHit } from './hitTest'
 import { DragOverlay, SelectionOverlay, type DragPreview } from './Overlays'
 import { HighlightOverlay } from './HighlightOverlay'
 import { applyQuickEdit } from './quickEditApply'
+import { endLiveText, freezeTextSize, setLiveText } from './liveText'
 import { QuickEditor, type QuickEditAction, type QuickEditState } from './QuickEditor'
 
 /** The active toolbox tool: a key of `NODE_KINDS` / `EDGE_KINDS` (plus message presets), or null for Select. */
@@ -310,6 +311,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const [preview, setPreview] = useState<DragPreview | null>(null)
   /** While dragging: the diagram as it will be when the gesture is released (see `scheduleLive`). */
   const [liveLayout, setLiveLayout] = useState<DiagramLayout | null>(null)
+  /** The layout of the text being typed (the view grows with it), for the commit. */
+  const typedLayout = useRef<DiagramLayout | null>(null)
   const liveFrame = useRef<number | null>(null)
   const liveFallback = useRef<DragPreview | null>(null)
   const [cursor, setCursor] = useState<string>('default')
@@ -487,7 +490,16 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   }, [zoomAround, getScroll, setScroll])
 
   // ---- Quick edit.
+  /** The field a text target edits (a title is the name), or null for other targets. */
+  const textFieldOf = (t: EditTarget): string | null => (t.kind === 'field' ? t.field : t.kind === 'custom' ? 'name' : null)
+  /** Whether typing this target makes its node grow (a Simple Space block, see `growsWithText`). */
+  const growsWhileTyped = (target: EditTarget): boolean => {
+    const en = live.current.env
+    return en !== null && hooksFor(en.diagram)?.growsWithText === true && textFieldOf(target) !== null
+  }
   const openRegion = useCallback((viewId: string, region: EditRegion) => {
+    // A text typed now keeps the letter size it has now (it grows the block instead of changing size).
+    if (live.current.env && hooksFor(live.current.env.diagram)?.growsWithText === true && region.font) freezeTextSize(viewId, region.font.size)
     setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}), ...(region.enterNext ? { enterNext: true } : {}) })
   }, [])
 
@@ -534,12 +546,48 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   const regionsInOrder = useCallback((viewId: string): EditRegion[] => live.current.layout?.nodes.get(viewId)?.regions.slice() ?? [], [])
 
+  /** Each key typed in place: the view grows to hold the text (the layout reads the typed text, at the frozen size). */
+  const onTextChange = useCallback(
+    (text: string): void => {
+      const cur = editing
+      const en = live.current.env
+      if (!cur || !en || !growsWhileTyped(cur.target)) return
+      setLiveText(cur.viewId, textFieldOf(cur.target) ?? 'name', text)
+      const next = previewLayout(en, () => undefined, previousLayout.current)
+      if (!next) return
+      typedLayout.current = next
+      setLiveLayout(next)
+      // The edit box follows the view (the text is centered in it).
+      const key = JSON.stringify(cur.target)
+      const region = next.nodes.get(cur.viewId)?.regions.find((r) => JSON.stringify(r.target) === key)
+      if (region) setEditing((prev) => (prev && prev.viewId === cur.viewId && JSON.stringify(prev.target) === key ? { ...prev, box: region.box } : prev))
+    },
+    [editing]
+  )
+
   const commitEdit = useCallback(
     (text: string, action: QuickEditAction): boolean => {
       const current = editing
       if (!current) return true
       const unchanged = text === current.text
-      if (!unchanged && !applyQuickEdit(engine, current.target, text)) return false
+      // The height the typed text needed (the view keeps it: it does not shrink back on the commit).
+      const typed = growsWhileTyped(current.target) ? typedLayout.current?.nodes.get(current.viewId)?.box : undefined
+      stopLive()
+      typedLayout.current = null
+      endLiveText(current.viewId)
+      if (!unchanged || typed) {
+        // The text and the height are one operation: one undo.
+        let applied = true
+        engine.transact(unchanged ? 'Resize' : 'Edit Text', () => {
+          if (!unchanged && !applyQuickEdit(engine, current.target, text)) {
+            applied = false
+            return
+          }
+          const grown = repository.get(current.viewId) as (View & { left: number; top: number; width: number; height: number }) | undefined
+          if (typed && live.current.env && grown && typed.height > grown.height) resizeNode(live.current.env, grown._id, { left: grown.left, top: grown.top, width: grown.width, height: typed.height })
+        })
+        if (!applied) return false
+      }
       setEditing(null)
       const target = current.target
       const view = repository.get(current.viewId) as View | undefined
@@ -580,9 +628,12 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   )
 
   const cancelEdit = useCallback(() => {
+    stopLive()
+    typedLayout.current = null
+    if (editing) endLiveText(editing.viewId)
     setEditing(null)
     scrollRef.current?.focus({ preventScroll: true })
-  }, [])
+  }, [editing])
 
   // ---- Active editor handle (commands: fit, paste position, quick edit, zoom).
   /** The picture placer of the last render (the handle is made before it, once). */
@@ -1432,7 +1483,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
             </g>
           </svg>
           <div style={infinite ? { position: 'absolute', left: -pan.x, top: -pan.y } : undefined}>
-            {editing && <QuickEditor key={`${editing.viewId}:${JSON.stringify(editing.target)}`} state={editing} zoom={zoom} onCommit={commitEdit} onCancel={cancelEdit} />}
+            {editing && <QuickEditor key={`${editing.viewId}:${JSON.stringify(editing.target)}`} state={editing} zoom={zoom} onCommit={commitEdit} onCancel={cancelEdit} onTextChange={onTextChange} />}
             {HtmlOverlay && env && <HtmlOverlay env={env} layout={layout} zoom={zoom} notify={notify} />}
           </div>
         </div>

@@ -9,6 +9,7 @@ import type { Rect } from '../core'
 import { DEFAULT_FONT, withFontStyle } from '../core'
 import { nodeLayout, styleOf } from '../layout/helpers'
 import type { EditRegion, LayoutContext, NodeLayout, TextLine } from '../layout/types'
+import { liveTextOf, frozenTextSize } from '../editor/liveText'
 import { fitText } from './fit'
 import { imageOf } from './image'
 import { SIMPLESPACE_TITLE_SYNTAX } from './quickEdit'
@@ -52,8 +53,11 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   const MIN = { width: BASE_MIN.width * k, height: BASE_MIN.height * k }
   const IMAGE_MIN = BASE_IMAGE_MIN * k
   const model = view.model
-  const title = typeof model?.['name'] === 'string' ? (model['name'] as string) : ''
-  const body = typeof model?.['body'] === 'string' ? (model['body'] as string) : ''
+  // While the text is typed in place, the typed text is the text (see `liveText.ts`).
+  const live = liveTextOf(view._id)
+  const title = live?.['name'] ?? (typeof model?.['name'] === 'string' ? (model['name'] as string) : '')
+  const body = live?.['body'] ?? (typeof model?.['body'] === 'string' ? (model['body'] as string) : '')
+  const frozenSize = frozenTextSize(view._id)
   const square = model?.['square'] === true
   const picture = imageOf(model?.['image'])
   if (model?.['bare'] === true && picture) {
@@ -68,7 +72,9 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
     })
   }
   const inside = Array.isArray(model?.['blocks']) ? (model['blocks'] as unknown[]).length : 0
-  const titleFont = withFontStyle(style.font, true, false)
+  // A text being typed keeps the size it had when the typing began.
+  const baseFont = frozenSize !== undefined ? { ...style.font, size: frozenSize } : style.font
+  const titleFont = withFontStyle(baseFont, true, false)
   /**
    * The text's margin inside a block: small, and a share of the block's shorter side (so a wide block
    * and a tall one keep the text away from their borders alike).
@@ -76,14 +82,26 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   const textPadOf = (box: Rect): number => Math.min(TEXT_PAD_MAX * k, Math.max(TEXT_PAD_MIN * k, Math.min(box.width, box.height) * TEXT_PAD_SHARE))
   // A text size the user set is the most the text grows to; without one the text fills the block (up to a multiple of the default).
   const ownSize = (view['font'] as { size?: unknown } | undefined)?.size
-  const maxScale = typeof ownSize === 'number' && ownSize !== DEFAULT_FONT.size ? 1 : AUTO_TEXT_MAX_SCALE
+  const maxScale = frozenSize !== undefined || (typeof ownSize === 'number' && ownSize !== DEFAULT_FONT.size) ? 1 : AUTO_TEXT_MAX_SCALE
   /** The title and paragraph inside a block's text area of `room` height: broken into lines, sized to fill it, cut if needed. */
   const content = (box: Rect, room: number) => {
     const pad = textPadOf(box)
-    return fitText({ title, body, width: Math.max(10 * k, box.width - pad * 2), room, titleFont, bodyFont: style.font, measurer: ctx.measurer, maxScale, reserveBody: title !== '' })
+    return fitText({ title, body, width: Math.max(10 * k, box.width - pad * 2), room, titleFont, bodyFont: baseFont, measurer: ctx.measurer, maxScale, reserveBody: title !== '' })
   }
-  // The text fills the block (fitted, see `fit.ts`), so the block's height does not depend on it.
-  const minHeight = picture ? IMAGE_MIN + PAD * 3 : MIN.height
+  // The text fills the block (fitted, see `fit.ts`), so the block's height does not depend on it, except
+  // while the text is typed: then the block is at least as tall as the typed text needs (at the frozen size).
+  const minHeight = (() => {
+    if (picture) return IMAGE_MIN + PAD * 3
+    if (frozenSize === undefined) return MIN.height
+    // The margin depends on the block's height, which depends on the margin: a few rounds settle it.
+    let height = view.height ?? 0
+    for (let round = 0; round < 4; round++) {
+      const pad = textPadOf({ left: 0, top: 0, width: view.width ?? 0, height })
+      const needed = fitText({ title, body, width: Math.max(10 * k, (view.width ?? 0) - pad * 2), room: Infinity, titleFont, bodyFont: baseFont, measurer: ctx.measurer, maxScale: 1, reserveBody: title !== '' })
+      height = Math.max(MIN.height, Math.ceil(needed.height + pad * 2))
+    }
+    return height
+  })()
   /** Where the picture goes and the room left under it for the text (the picture takes its share when there is text). */
   const split = (box: Rect): { image: Rect | null; textTop: number; textRoom: number; room: number } => {
     if (!picture) return { image: null, textTop: box.top, textRoom: box.height, room: box.height - textPadOf(box) * 2 }

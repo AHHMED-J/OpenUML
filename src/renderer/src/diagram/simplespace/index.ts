@@ -23,6 +23,7 @@ export function registerSimpleSpaceNotations(): void {
     arrowsNavigate: true,
     freeText: false,
     zoomLimits: { min: 0.001, max: 100 },
+    growsWithText: true,
     reconnect: reconnectConnection,
     liveReconnect: true,
     addPicture: addPictureAt
