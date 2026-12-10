@@ -2530,3 +2530,73 @@ button.space-crumb:hover {
 .space-shortcuts dd {
   margin: 0;
 }
+
+/* The top bar of a Simple Space: the selection's look, compact, on the same row as the levels and zoom. */
+.space-options {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+  margin-left: 4px;
+}
+.space-options .prop-grid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.space-options .prop-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.space-options .prop-label {
+  font-size: 11px;
+  color: var(--text-muted, inherit);
+}
+.space-options input[type='text'],
+.space-options textarea,
+.space-options select {
+  height: 24px;
+  font-size: 12px;
+}
+.space-options input[type='text'] {
+  width: 120px;
+}
+.space-options textarea {
+  width: 150px;
+  min-height: 24px;
+  padding: 2px 4px;
+  resize: none;
+}
+.space-options .button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.space-options .space-image {
+  display: flex;
+  gap: 4px;
+}
+.space-crumbs > ol,
+.space-crumbs li,
+.space-crumb {
+  white-space: nowrap;
+}
+.space-crumbs > ol,
+.space-controls {
+  flex-shrink: 0;
+}
+.space-options {
+  flex: 1 1 auto;
+}
+.space-options .prop-grid > .prop-row:has(select) select {
+  width: auto;
+}
+.space-options textarea {
+  width: 110px;
+}

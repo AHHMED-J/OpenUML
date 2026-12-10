@@ -5,6 +5,7 @@ import { crumbsOf } from '../../diagram'
 import { UiIcon } from '../icons'
 import { uiStore } from '../uiStore'
 import { SpaceControls } from './SpaceControls'
+import { SpaceOptions } from './SpaceOptions'
 import { useSimpleSpaceKeys } from './useSimpleSpaceKeys'
 import { goToLevel, leaveSimpleSpace, useActiveSimpleSpace } from './useSimpleSpace'
 
@@ -46,6 +47,7 @@ export function SpaceCrumbs(): React.JSX.Element | null {
           )
         })}
       </ol>
+      <SpaceOptions />
       <SpaceControls />
     </nav>
   )
