@@ -118,6 +118,10 @@ export interface DiagramHooks {
    * coordinates, and what the user creates has the same size on screen at any zoom.
    */
   infinite?: boolean
+  /** Plain arrow keys do not nudge the selection (they are the diagram type's own navigation); Alt+arrow does. */
+  arrowsNavigate?: boolean
+  /** `false`: a double-click on the empty canvas does not create a free text (Simple Space has only blocks). */
+  freeText?: boolean
   /** A zoom range wider than the standard 10%-300% while this diagram type is on screen. */
   zoomLimits?: { readonly min: number; readonly max: number }
   /** Screen-only drawing over the diagram, inside the zoomed SVG group (never exported). */

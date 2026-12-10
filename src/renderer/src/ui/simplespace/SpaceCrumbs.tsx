@@ -1,12 +1,18 @@
 /** The way out of a block: Back and the levels from the top-level space down to the open one. */
+import { useEffect } from 'react'
 import type React from 'react'
 import { crumbsOf } from '../../diagram'
 import { UiIcon } from '../icons'
+import { uiStore } from '../uiStore'
 import { SpaceControls } from './SpaceControls'
+import { useSimpleSpaceKeys } from './useSimpleSpaceKeys'
 import { goToLevel, leaveSimpleSpace, useActiveSimpleSpace } from './useSimpleSpace'
 
 export function SpaceCrumbs(): React.JSX.Element | null {
   const diagram = useActiveSimpleSpace()
+  useSimpleSpaceKeys()
+  // Leaving the space (or closing the last one) ends the reader view.
+  useEffect(() => () => uiStore.getState().setSpaceReader(false), [])
   if (!diagram) return null
   const crumbs = crumbsOf(diagram)
   const up = crumbs.length > 1 ? crumbs[crumbs.length - 2] : null

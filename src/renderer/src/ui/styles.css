@@ -2509,3 +2509,24 @@ button.space-crumb:hover {
 .ou-quick-edit--in-place {
   caret-color: currentColor;
 }
+
+.space-shortcuts summary {
+  cursor: pointer;
+}
+.space-shortcuts dl {
+  margin: 6px 0 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+.space-shortcuts dl > div {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+}
+.space-shortcuts dt {
+  color: var(--text-muted);
+  font-family: var(--font-mono, monospace);
+}
+.space-shortcuts dd {
+  margin: 0;
+}

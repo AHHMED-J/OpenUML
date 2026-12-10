@@ -106,6 +106,8 @@ export interface DiagramEditorProps {
   readonly canvas?: CanvasMode
   /** No zoom was chosen for this diagram yet: a long canvas (RAD) fits its width on opening. */
   readonly fitOnOpen?: boolean
+  /** Reader view: nothing can be changed; a click on a view that opens something (a Simple Space block) opens it. */
+  readonly readOnly?: boolean
   /**
    * Shows a brief, non-blocking message to the user: why a gesture was refused (a connection the
    * rules do not allow, an element that cannot be placed there). Called at most once per gesture.
@@ -280,8 +282,9 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const svgRef = useRef<SVGSVGElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const spaceDown = useRef(false)
-  const live = useRef({ zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite })
-  live.current = { zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite }
+  const readOnly = props.readOnly === true
+  const live = useRef({ zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite, readOnly })
+  live.current = { zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite, readOnly }
   /** The view's offset in screen pixels: the scroll position, or the free pan of an infinite canvas. */
   const getScroll = useCallback((): Point => {
     if (live.current.infinite) return panRef.current
@@ -716,6 +719,16 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       return
     }
     if (e.button !== 0) return
+    if (live.current.readOnly) {
+      // Reader view: a click selects, and a view that opens something (a block) opens it; nothing is dragged or created.
+      if (hit?.kind === 'node') {
+        setSelection([hit.viewId])
+        const nodeView = repository.get(hit.viewId) as View | undefined
+        const target = nodeView ? nodeNotationFor(nodeView).openTarget?.(nodeView) : null
+        if (target && isKindOf(target, 'Diagram')) openDiagram(target._id)
+      } else setSelection([])
+      return
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
 
     if (t) {
@@ -1163,7 +1176,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   const onDoubleClick = (e: React.MouseEvent<SVGSVGElement>): void => {
     const { layout: l, env: en, selectedSet: sel, zoom: z, tool: t } = live.current
-    if (!l || !en || t) return
+    if (!l || !en || t || live.current.readOnly) return
     const p = toDiagram(e.clientX, e.clientY)
     const hit: DiagramHit | null = hitTestDiagram(l, p, { selected: sel, zoom: z })
     if (!hit) {
@@ -1174,6 +1187,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         openRegion(slot.viewId, slot.region)
         return
       }
+      if (hooksFor(en.diagram)?.freeText === false) return
       const id = createTextAt(en, { x: snapValue(p.x), y: snapValue(p.y) })
       if (id) {
         setSelection([id])
@@ -1217,6 +1231,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       e.preventDefault()
       return
     }
+    if (live.current.readOnly) return
     if (e.key === 'Escape') {
       if (gesture.current) {
         gesture.current = null
@@ -1250,6 +1265,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       case 'ArrowUp':
       case 'ArrowDown': {
         if (selIds.length === 0) return
+        // Where the arrows are the diagram's own navigation (Simple Space), Alt+arrow nudges.
+        if (hooksFor(en.diagram)?.arrowsNavigate && !e.altKey) return
         const step = e.shiftKey ? live.current.grid : 1
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
         const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0

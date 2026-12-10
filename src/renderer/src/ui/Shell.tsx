@@ -69,6 +69,7 @@ function ShellLayout(): React.JSX.Element {
   const toolbar = toolbarPlacement(useUiStore((s) => s.prefs.toolbarMode), panels.toolbar.visible)
   // A Simple Space shows one sidebar and nothing else; the layout the user arranged is kept for other diagrams.
   const simple = useSimpleSpaceActive()
+  const reader = useUiStore((s) => s.spaceReader)
 
   return (
     <div className="app">
@@ -83,7 +84,7 @@ function ShellLayout(): React.JSX.Element {
         </PanelBoundary>
       ) : null}
       <div className="workspace">
-        {simple ? (
+        {simple && !reader ? (
           <>
             <aside className="sidebar space-aside" aria-label="Simple Space sidebar">
               <PanelBoundary name="Simple Space sidebar">

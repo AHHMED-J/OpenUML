@@ -428,3 +428,22 @@ describe('editing text in place', () => {
     for (const r of regions) expect(r.inPlace?.background).toBe('#ffeeaa')
   })
 })
+
+describe('export', () => {
+  it('exports blocks at negative coordinates, whole and with their own scale', async () => {
+    const { renderDiagramSvg } = await import('../../export/svg')
+    const { repository, engine, diagram, block } = setup()
+    const a = block(diagram, -400, -250)
+    const b = block(diagram, 300, 100)
+    engine.transact('scale', (t) => t.set(b, 'scale', 2))
+    createEdge(engine, { kind: 'SimpleSpaceArrow', diagram, tail: a, head: b })
+    const out = renderDiagramSvg(diagram, repository, new FixedWidthTextMeasurer())
+    // From the first block's corner to the second block's far corner, plus the margin.
+    expect(out.bounds.left).toBeLessThanOrEqual(-400)
+    expect(out.bounds.top).toBeLessThanOrEqual(-250)
+    expect(out.bounds.width).toBeGreaterThan(700)
+    expect(out.bounds.height).toBeGreaterThan(350)
+    expect(out.svg).toContain('Block 1')
+    expect(out.svg).toContain('stroke-width="3"')
+  })
+})

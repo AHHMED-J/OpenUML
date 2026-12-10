@@ -857,6 +857,8 @@ export type UiIconName =
   | 'navigator'
   | 'close'
   | 'chevron-left'
+  | 'eye'
+  | 'pencil'
   | 'chevron-right'
   | 'chevron-down'
   | 'lock'
@@ -909,6 +911,10 @@ function uiGlyph(name: UiIconName): React.ReactNode {
       return <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
     case 'chevron-left':
       return <path d="M10 4L6 8l4 4" />
+    case 'eye':
+      return <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6a2 2 0 110 4 2 2 0 010-4z" />
+    case 'pencil':
+      return <path d="M3 13l.6-3L10.5 3l2.5 2.5L6 12.4zM9 4.5l2.5 2.5" />
     case 'chevron-right':
       return <path d="M6 4l4 4-4 4" />
     case 'chevron-down':

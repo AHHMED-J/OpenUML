@@ -266,11 +266,40 @@ function Selected(): React.JSX.Element {
   )
 }
 
+const SHORTCUTS: ReadonlyArray<[string, string]> = [
+  ['V', 'Select'],
+  ['B / S', 'Rounded / square block'],
+  ['L / A', 'Line / arrow'],
+  ['Arrows', 'Go to the next block'],
+  ['Ctrl+Enter', 'Open the block'],
+  ['Ctrl+Up', 'Up one level'],
+  ['Alt+arrows', 'Nudge the selection'],
+  ['R', 'Reader view']
+]
+
+/** The keys of a space, folded away until asked for. */
+function Shortcuts(): React.JSX.Element {
+  return (
+    <details className="space-section space-shortcuts">
+      <summary className="space-heading">Shortcuts</summary>
+      <dl>
+        {SHORTCUTS.map(([keys, what]) => (
+          <div key={keys}>
+            <dt>{keys}</dt>
+            <dd>{what}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  )
+}
+
 export function SimpleSpaceSidebar(): React.JSX.Element {
   return (
     <div className="space-sidebar">
       <Tools />
       <Selected />
+      <Shortcuts />
       <button className="button space-leave" onClick={leaveSimpleSpace} title="Back to the full window with every panel">
         All diagrams
       </button>

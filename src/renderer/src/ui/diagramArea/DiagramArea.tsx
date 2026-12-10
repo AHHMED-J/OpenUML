@@ -137,6 +137,7 @@ export function DiagramArea(): React.JSX.Element {
   const defaultFontSize = useUiStore((s) => s.prefs.defaultFontSize)
   const canvas = useCanvasMode()
   const simple = useSimpleSpaceActive()
+  const reader = useUiStore((s) => s.spaceReader) && simple
 
   return (
     <main className="diagram-area" aria-label="Diagram">
@@ -163,7 +164,8 @@ export function DiagramArea(): React.JSX.Element {
             <DiagramEditor
               key={activeId}
               diagramId={activeId}
-              tool={tool}
+              tool={reader ? null : tool}
+              readOnly={reader}
               onToolUsed={() => uiStore.getState().toolUsed()}
               zoom={zoom}
               onZoomChange={(z) => uiStore.getState().setZoom(activeId, z)}

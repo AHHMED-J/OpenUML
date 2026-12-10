@@ -20,10 +20,24 @@ export function SpaceControls(): React.JSX.Element {
   useProjectStore((s) => s.canRedo)
   const activeId = useProjectStore((s) => s.activeDiagramId)
   const percent = useUiStore((s) => percentText((activeId ? (s.zoomByDiagram[activeId] ?? 1) : 1) * 100))
+  const reader = useUiStore((s) => s.spaceReader)
   return (
     <div className="space-controls" role="toolbar" aria-label="Undo and zoom">
-      <Button command={Cmd.editUndo} icon="undo" label="Undo" />
-      <Button command={Cmd.editRedo} icon="redo" label="Redo" />
+      <button
+        className={`icon-button${reader ? ' active' : ''}`}
+        data-tip={reader ? 'Back to editing (R)' : 'Reader view (R)'}
+        aria-label={reader ? 'Back to editing' : 'Reader view'}
+        aria-pressed={reader}
+        onClick={() => uiStore.getState().setSpaceReader(!reader)}
+      >
+        <UiIcon name={reader ? 'pencil' : 'eye'} />
+      </button>
+      {reader ? null : (
+        <>
+          <Button command={Cmd.editUndo} icon="undo" label="Undo" />
+          <Button command={Cmd.editRedo} icon="redo" label="Redo" />
+        </>
+      )}
       <Button command={Cmd.viewZoomOut} icon="zoom-out" label="Zoom Out" />
       <span className="space-zoom" aria-label="Zoom">{percent}%</span>
       <Button command={Cmd.viewZoomIn} icon="zoom-in" label="Zoom In" />

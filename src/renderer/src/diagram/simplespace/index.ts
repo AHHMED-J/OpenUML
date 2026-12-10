@@ -13,10 +13,11 @@ import { registerSimpleSpaceQuickEdit } from './quickEdit'
 import { BlockNode, ConnectionLine } from './render'
 
 export * from './navigation'
+export * from './flow'
 
 export function registerSimpleSpaceNotations(): void {
   registerSimpleSpaceQuickEdit()
-  registerDiagramHooks('SimpleSpaceDiagram', { infinite: true, zoomLimits: { min: 0.001, max: 100 }, reconnect: reconnectConnection, liveReconnect: true })
+  registerDiagramHooks('SimpleSpaceDiagram', { infinite: true, arrowsNavigate: true, freeText: false, zoomLimits: { min: 0.001, max: 100 }, reconnect: reconnectConnection, liveReconnect: true })
   registerNodeNotation('SimpleSpaceBlockView', { layout: layoutBlock, Render: BlockNode, openTarget: openTargetOf })
   registerEdgeNotation('SimpleSpaceConnectionView', {
     Render: ConnectionLine,
