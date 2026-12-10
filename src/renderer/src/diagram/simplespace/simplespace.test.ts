@@ -527,8 +527,8 @@ describe('text fills its block', () => {
     const left = Math.min(...lines.map((l) => l.box.left))
     const right = Math.max(...lines.map((l) => l.box.left + l.box.width))
     // Margin: small (3% of the shorter side), and the text fills most of the height.
-    expect(top - (box?.top ?? 0)).toBeLessThan(15)
-    expect((box?.top ?? 0) + (box?.height ?? 0) - bottom).toBeLessThan(15)
+    expect(top - (box?.top ?? 0)).toBeLessThan(25)
+    expect((box?.top ?? 0) + (box?.height ?? 0) - bottom).toBeLessThan(25)
     expect(bottom - top).toBeGreaterThan((box?.height ?? 0) * 0.8)
     expect(left).toBeGreaterThanOrEqual(box?.left ?? 0)
     expect(right).toBeLessThanOrEqual((box?.left ?? 0) + (box?.width ?? 0))

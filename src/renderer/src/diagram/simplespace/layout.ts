@@ -88,16 +88,24 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
     const pad = textPadOf(box)
     return fitText({ title, body, width: Math.max(10 * k, box.width - pad * 2), room, titleFont, bodyFont: baseFont, measurer: ctx.measurer, maxScale, reserveBody: title !== '' })
   }
-  // The text fills the block (fitted, see `fit.ts`), so the block's height does not depend on it, except
-  // while the text is typed: then the block is at least as tall as the typed text needs (at the frozen size).
+  // While the text is typed, the block grows to the widest word (up to 3 times its stored width; a longer
+  // word is then broken by characters) and to the height the text needs. Otherwise the text fills the block.
+  const grownWidth = (() => {
+    if (picture || frozenSize === undefined) return MIN.width
+    const base = view.width ?? 0
+    const widest = (text: string, font: typeof titleFont): number =>
+      Math.max(0, ...text.split(/\s+/).map((w) => (w === '' ? 0 : ctx.measurer.measure(w, font).width)))
+    const need = Math.max(widest(title, titleFont), widest(body, baseFont)) + textPadOf({ left: 0, top: 0, width: base, height: view.height ?? 0 }) * 2
+    return Math.ceil(Math.min(Math.max(base, need), base * 3))
+  })()
   const minHeight = (() => {
     if (picture) return IMAGE_MIN + PAD * 3
     if (frozenSize === undefined) return MIN.height
     // The margin depends on the block's height, which depends on the margin: a few rounds settle it.
     let height = view.height ?? 0
     for (let round = 0; round < 4; round++) {
-      const pad = textPadOf({ left: 0, top: 0, width: view.width ?? 0, height })
-      const needed = fitText({ title, body, width: Math.max(10 * k, (view.width ?? 0) - pad * 2), room: Infinity, titleFont, bodyFont: baseFont, measurer: ctx.measurer, maxScale: 1, reserveBody: title !== '' })
+      const pad = textPadOf({ left: 0, top: 0, width: grownWidth, height })
+      const needed = fitText({ title, body, width: Math.max(10 * k, grownWidth - pad * 2), room: Infinity, titleFont, bodyFont: baseFont, measurer: ctx.measurer, maxScale: 1, reserveBody: title !== '' })
       height = Math.max(MIN.height, Math.ceil(needed.height + pad * 2))
     }
     return height
@@ -113,7 +121,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
     return { image, textTop, textRoom, room: Math.max(0, textRoom - textPadOf(box)) }
   }
   return nodeLayout<BlockData>(view, {
-    minWidth: MIN.width,
+    minWidth: grownWidth,
     minHeight,
     outline: 'rect',
     style,
@@ -130,6 +138,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
         }
       }
       place(c.title, c.titleFont, c.titleHeight)
+      y += c.gap
       place(c.body, c.bodyFont, c.lineHeight)
       return { lines, square, inside, scale: k, ...(picture && s.image ? { image: { href: picture, box: s.image } } : {}) }
     },
@@ -151,7 +160,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
         regions.push({ box: { left, top: titleRows > 0 ? top : s.textTop + (s.textRoom - h) / 2, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: tFont, inPlace, enterNext: true })
       }
       if (c.body.length > 0) {
-        const bodyTop = top + titleRows * titleHeight
+        const bodyTop = top + titleRows * titleHeight + c.gap
         regions.push({ box: { left, top: bodyTop, width, height: c.body.length * lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: bFont, multiline: true, inPlace })
       } else if (title === '') {
         // No title and no paragraph yet: Enter on the (empty) title moves on to the paragraph, in the same place.
@@ -159,7 +168,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
         if (first) regions.push({ box: first.box, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: bFont, multiline: true, inPlace })
       } else if (titleRows > 0) {
         // A title without a paragraph: one empty line under it, where the paragraph is written (no layout change).
-        const bodyTop = top + titleRows * titleHeight
+        const bodyTop = top + titleRows * titleHeight + c.gap
         regions.push({ box: { left, top: bodyTop, width, height: lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: bFont, multiline: true, inPlace })
       }
       return regions

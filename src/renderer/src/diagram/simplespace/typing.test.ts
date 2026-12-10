@@ -91,4 +91,43 @@ describe('a block grows while its text is typed', () => {
     // Without a frozen size the typed text still counts (the block grows at its own size).
     expect(t.layout()?.box.height).toBeGreaterThanOrEqual(120)
   })
+
+  it('a word that does not fit makes the block wider, not broken by characters', () => {
+    const t = setup(120, 120)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', 'Histologiahistologia')
+    expect((t.layout()?.box as Rect).width).toBeGreaterThan(120)
+    expect((t.layout()?.data as BlockData).lines.map((l) => l.text)).toEqual(['Histologiahistologia'])
+  })
+
+  it('the width grows at most to 3 times the stored width', () => {
+    const t = setup(120, 120)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', 'x'.repeat(200))
+    expect((t.layout()?.box as Rect).width).toBe(360)
+  })
+
+  it('the width never goes under the stored width while typing', () => {
+    const t = setup(300, 120)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'body', 'a')
+    expect((t.layout()?.box as Rect).width).toBe(300)
+  })
+
+  it('a title and a paragraph are separated by a gap', () => {
+    const t = setup(320, 120)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', 'Intro')
+    setLiveText(viewId, 'body', 'text here')
+    const lines = (t.layout()?.data as BlockData).lines
+    const title = lines[0]
+    const body = lines[1]
+    expect(title).toBeDefined()
+    expect(body).toBeDefined()
+    expect((body?.box.top ?? 0) - ((title?.box.top ?? 0) + (title?.box.height ?? 0))).toBeGreaterThanOrEqual(2)
+  })
 })

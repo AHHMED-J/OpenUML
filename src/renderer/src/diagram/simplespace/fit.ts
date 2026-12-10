@@ -40,6 +40,8 @@ export interface FittedText {
   readonly bodyFont: Font
   readonly titleHeight: number
   readonly lineHeight: number
+  /** Space between the title lines and the paragraph lines (0 when one of them is empty). */
+  readonly gap: number
   /** The height the lines take. */
   readonly height: number
 }
@@ -85,6 +87,11 @@ export function ellipsize(line: string, width: number, font: Font, measurer: Tex
   return kept.join('').trimEnd() + ELLIPSIS
 }
 
+/** The space between a title and its paragraph: 40% of the paragraph's letter size, at least 2 units. */
+function gapBetween(titleRows: number, bodyRows: number, bodyFont: Font): number {
+  return titleRows > 0 && bodyRows > 0 ? Math.max(2, Math.round(bodyFont.size * 0.4)) : 0
+}
+
 function layoutAt(input: FitInput, scale: number): FittedText {
   const titleFont = scaled(input.titleFont, scale)
   const bodyFont = scaled(input.bodyFont, scale)
@@ -93,7 +100,8 @@ function layoutAt(input: FitInput, scale: number): FittedText {
   const title = wrapFit(input.title, input.width, titleFont, input.measurer)
   const body = wrapFit(input.body, input.width, bodyFont, input.measurer)
   const reserved = input.reserveBody && body.length === 0 ? lineHeight : 0
-  return { scale, title, body, titleFont, bodyFont, titleHeight, lineHeight, height: title.length * titleHeight + body.length * lineHeight + reserved }
+  const gap = gapBetween(title.length, body.length, bodyFont)
+  return { scale, title, body, titleFont, bodyFont, titleHeight, lineHeight, gap, height: title.length * titleHeight + body.length * lineHeight + reserved + gap }
 }
 
 /**
@@ -151,5 +159,6 @@ function cutToRoom(f: FittedText, input: FitInput): FittedText {
     return first === f.title ? { ...f, title: fallback, body: [], height: f.titleHeight } : { ...f, title: [], body: fallback, height: f.lineHeight }
   }
   rows[rows.length - 1] = ellipsize(rows[rows.length - 1] ?? '', width, lastIsBody ? f.bodyFont : f.titleFont, measurer)
-  return { ...f, title, body, height: title.length * f.titleHeight + body.length * f.lineHeight }
+  const gap = gapBetween(title.length, body.length, f.bodyFont)
+  return { ...f, title, body, gap, height: title.length * f.titleHeight + body.length * f.lineHeight + gap }
 }

@@ -85,6 +85,7 @@ import { DragOverlay, SelectionOverlay, type DragPreview } from './Overlays'
 import { HighlightOverlay } from './HighlightOverlay'
 import { applyQuickEdit } from './quickEditApply'
 import { endLiveText, freezeTextSize, setLiveText } from './liveText'
+import { DEFAULT_FONT } from '../core'
 import { QuickEditor, type QuickEditAction, type QuickEditState } from './QuickEditor'
 
 /** The active toolbox tool: a key of `NODE_KINDS` / `EDGE_KINDS` (plus message presets), or null for Select. */
@@ -499,7 +500,11 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   }
   const openRegion = useCallback((viewId: string, region: EditRegion) => {
     // A text typed now keeps the letter size it has now (it grows the block instead of changing size).
-    if (live.current.env && hooksFor(live.current.env.diagram)?.growsWithText === true && region.font) freezeTextSize(viewId, region.font.size)
+    // The letter the typing keeps is the view's own size (the region's font may already be fitted to the block).
+    if (live.current.env && hooksFor(live.current.env.diagram)?.growsWithText === true) {
+      const own = (repository.get(viewId) as unknown as { font?: { size?: number } } | undefined)?.font?.size
+      freezeTextSize(viewId, typeof own === 'number' ? own : DEFAULT_FONT.size)
+    }
     setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}), ...(region.enterNext ? { enterNext: true } : {}) })
   }, [])
 
@@ -584,7 +589,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
             return
           }
           const grown = repository.get(current.viewId) as (View & { left: number; top: number; width: number; height: number }) | undefined
-          if (typed && live.current.env && grown && typed.height > grown.height) resizeNode(live.current.env, grown._id, { left: grown.left, top: grown.top, width: grown.width, height: typed.height })
+          if (typed && live.current.env && grown && (typed.height > grown.height || typed.width > grown.width)) resizeNode(live.current.env, grown._id, { left: grown.left, top: grown.top, width: Math.max(grown.width, typed.width), height: Math.max(grown.height, typed.height) })
         })
         if (!applied) return false
       }
