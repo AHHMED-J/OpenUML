@@ -8,7 +8,8 @@ import { UiIcon, ToolIcon } from '../icons'
 import { palettesFor, SIMPLESPACE } from '../toolbox/palettes'
 import { toolColor } from '../toolbox/toolColors'
 import { leaveSimpleSpace } from './useSimpleSpace'
-import { registry, runCommand } from '../app/commands'
+import { runCommand } from '../app/commands'
+import { useSelectedViews } from '../properties/useSelection'
 import { Cmd } from '../menus/commandIds'
 
 function Tools(): React.JSX.Element {
@@ -77,11 +78,13 @@ function Shortcuts(): React.JSX.Element {
 }
 
 export function SimpleSpaceSidebar(): React.JSX.Element {
+  // Subscribed to the selection, so the button follows it.
+  const { views: selected } = useSelectedViews()
   return (
     <div className="space-sidebar">
       <Tools />
       <div className="space-zoom-block">
-        <button className="button" title="Zoom to the zoom the selected block was made at, centered (Cmd+Alt+0)" disabled={!registry.isEnabled(Cmd.viewZoomToSelection)} onClick={() => runCommand(Cmd.viewZoomToSelection)}>
+        <button className="button" title="Zoom to the zoom the selected block was made at, centered (Cmd+Alt+0)" disabled={selected.length === 0} onClick={() => runCommand(Cmd.viewZoomToSelection)}>
           Zoom to block
         </button>
       </div>

@@ -118,9 +118,11 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
   const arrow = arrows.every((a) => a === arrows[0]) ? arrows[0] : null
   const only = blocks.length === 1 && connections.length === 0 ? (blocks[0] as View) : null
   const inside = only?.model ? innerDiagramOf(only.model) : null
+  // A picture on the canvas (bare) has no frame, text or colors of its own: only its picture (and the rest below).
+  const bareOnly = blocks.length > 0 && connections.length === 0 && blocks.every((v) => v.model?.['bare'] === true)
   return (
     <div className="prop-grid" role="group" aria-label="Look">
-      {only?.model ? (
+      {only?.model && only.model['bare'] !== true ? (
         <>
           <Row id="space-name" label="Title">
             <TextField block={only.model} field="name" multiline={false} />
@@ -130,7 +132,12 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
           </Row>
         </>
       ) : null}
-      {blocks.length > 0 ? (
+      {bareOnly && only?.model ? (
+        <Row id="space-image" label="Picture">
+          <ImageField block={only.model} />
+        </Row>
+      ) : null}
+      {blocks.length > 0 && !bareOnly ? (
         <>
           {only?.model ? (
             <Row id="space-image" label="Picture">
