@@ -18,6 +18,7 @@ import {
   fieldOf,
   icomCodes,
   idef0DiagramLabel,
+  simpleSpaceTitle,
   isElem,
   isIdef0Function,
   isKindOf,
@@ -189,6 +190,7 @@ export function explorerLabel(el: Elem, showStereotype = true): string {
     label = `(${typeDisplayName(el._type)})`
   }
   if (isKindOf(el, 'IDEF0Diagram')) label = idef0DiagramLabel(el, label)
+  else if (isKindOf(el, 'SimpleSpaceDiagram')) label = simpleSpaceTitle(el)
   else if (isIdef0Function(el)) label = `${nodeNumber(el)} ${label}`
   if (showStereotype) {
     const st = variantText(el['stereotype'])

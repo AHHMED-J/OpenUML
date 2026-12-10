@@ -10,6 +10,7 @@ import { STRUCTURE_ENUMS, STRUCTURE_MODEL_TYPES, STRUCTURE_VIEW_TYPES } from './
 import { STATEMACHINE_ENUMS, STATEMACHINE_TYPES } from './metamodel-statemachine'
 import { RAD_ENUMS, RAD_TYPES } from './metamodel-rad'
 import { IDEF0_ENUMS, IDEF0_TYPES } from './metamodel-idef0'
+import { SIMPLESPACE_ENUMS, SIMPLESPACE_TYPES } from './metamodel-simplespace'
 import type { Elem, TypeMap } from './types'
 import { DEFAULT_FONT } from './values'
 
@@ -50,12 +51,14 @@ registerTypes(STRUCTURE_VIEW_TYPES)
 registerTypes(STATEMACHINE_TYPES)
 registerTypes(RAD_TYPES)
 registerTypes(IDEF0_TYPES)
+registerTypes(SIMPLESPACE_TYPES)
 registerEnums(CORE_ENUMS)
 registerEnums(UML_ENUMS)
 registerEnums(STRUCTURE_ENUMS)
 registerEnums(STATEMACHINE_ENUMS)
 registerEnums(RAD_ENUMS)
 registerEnums(IDEF0_ENUMS)
+registerEnums(SIMPLESPACE_ENUMS)
 
 // Called for every `isKindOf`/`fieldOf`: the cache hit must not allocate.
 function resolve(name: string): TypeInfo | undefined {
@@ -227,9 +230,10 @@ function fieldGroups(el: Elem): FieldGroups {
   return groups
 }
 
-/** Human display name of a type: the type name without the `UML` or `IDEF0` prefix. */
+/** Human display name of a type: the type name without the `UML`, `IDEF0` or `SimpleSpace` prefix. */
 export function typeDisplayName(type: string): string {
   if (type.startsWith('IDEF0')) return type.slice(5)
+  if (type.startsWith('SimpleSpace')) return type.slice(11)
   return type.startsWith('UML') ? type.slice(3) : type
 }
 

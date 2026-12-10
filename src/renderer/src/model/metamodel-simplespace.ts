@@ -1,0 +1,25 @@
+/**
+ * Metaclasses of Simple Space, the plain-blocks diagram for everyone: a space holds blocks and the
+ * connections between them; every block is itself a space (it owns an inner diagram), so blocks nest
+ * to any depth. Registered by `metamodel.ts`. Names carry the `SimpleSpace` prefix so `.mdj` files
+ * stay generic.
+ */
+import { bool, objs, t, type TypeDef } from './metamodel-dsl'
+
+export const SIMPLESPACE_ENUMS: Record<string, readonly string[]> = {}
+
+const SIMPLESPACE_MODEL_TYPES: TypeDef[] = [
+  // The top of a space: its blocks, their connections and (in `ownedElements`) its diagram.
+  t('SimpleSpaceSpace', 'ExtensibleModel', [objs('blocks', 'SimpleSpaceBlock'), objs('connections', 'SimpleSpaceConnection')]),
+  // A block's name is its text. Its inner diagram lives in `ownedElements`, its content in `blocks`.
+  t('SimpleSpaceBlock', 'SimpleSpaceSpace'),
+  t('SimpleSpaceConnection', 'DirectedRelationship', [bool('showArrow', true)])
+]
+
+const SIMPLESPACE_VIEW_TYPES: TypeDef[] = [
+  t('SimpleSpaceDiagram', 'Diagram'),
+  t('SimpleSpaceBlockView', 'NodeView'),
+  t('SimpleSpaceConnectionView', 'UMLGeneralEdgeView')
+]
+
+export const SIMPLESPACE_TYPES: TypeDef[] = [...SIMPLESPACE_MODEL_TYPES, ...SIMPLESPACE_VIEW_TYPES]

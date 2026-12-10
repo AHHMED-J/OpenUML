@@ -1,0 +1,205 @@
+/** Simple Space: creating a space, blocks and connections, nesting, navigation and the `.mdj` round trip. */
+import { describe, expect, it } from 'vitest'
+import { createDiagram, createEdge, createNode, ModelEngine } from '../../commands'
+import { readMdj, validateModel, writeMdj } from '../../format'
+import {
+  canConnect,
+  createDefaultProject,
+  innerDiagramOf,
+  isKindOf,
+  Repository,
+  simpleSpaceOf,
+  walk,
+  type Diagram,
+  type Elem,
+  type NodeView,
+  type View
+} from '../../model'
+import { addDiagramItemsFor } from '../../ui/modelActions'
+import { palettesFor } from '../../ui/toolbox/palettes'
+import { FixedWidthTextMeasurer } from '../core'
+import { computeDiagramLayout } from '../layout/layoutDiagram'
+import type { BlockData } from './layout'
+import { ensureNotations } from '../notations'
+import { crumbsOf, isSimpleSpaceDiagram, openTargetOf, parentDiagramOf } from './navigation'
+
+function setup() {
+  ensureNotations()
+  const repository = new Repository(createDefaultProject())
+  const engine = new ModelEngine(repository)
+  const project = repository.project as Elem
+  const diagram = createDiagram(engine, 'SimpleSpaceDiagram', project).diagram
+  const block = (d: Diagram, left: number, top: number): View => createNode(engine, { kind: 'SimpleSpaceBlock', diagram: d, left, top }).view as View
+  return { repository, engine, project, diagram, block }
+}
+
+describe('creating a space', () => {
+  it('puts a space with its empty diagram under the project', () => {
+    const { project, diagram } = setup()
+    expect(diagram._type).toBe('SimpleSpaceDiagram')
+    expect(diagram.ownedViews).toEqual([])
+    const space = simpleSpaceOf(diagram) as Elem
+    expect(isKindOf(space, 'SimpleSpaceSpace')).toBe(true)
+    expect(space._parent).toBe(project)
+    expect(isSimpleSpaceDiagram(diagram)).toBe(true)
+  })
+
+  it('is offered by Add Diagram on a project', () => {
+    const { project } = setup()
+    expect(addDiagramItemsFor(project).map((i) => i.kind)).toContain('SimpleSpaceDiagram')
+  })
+
+  it('has its own tools and no annotations', () => {
+    const ids = palettesFor('SimpleSpaceDiagram').flatMap((g) => g.items.map((i) => i.id))
+    expect(ids).toEqual(['simplespace-block', 'simplespace-connection', 'simplespace-arrow'])
+    expect(palettesFor('UMLClassDiagram').flatMap((g) => g.items.map((i) => i.id))).not.toContain('simplespace-block')
+  })
+})
+
+describe('blocks and connections', () => {
+  it('a block is a model element in the space with an inner diagram', () => {
+    const { diagram, block } = setup()
+    const view = block(diagram, 40, 60) as NodeView
+    const model = view.model as Elem
+    expect(model._type).toBe('SimpleSpaceBlock')
+    expect(model['name']).toBe('Block 1')
+    expect(simpleSpaceOf(diagram)?.['blocks']).toContain(model)
+    expect([view.left, view.top, view.width, view.height]).toEqual([40, 60, 160, 90])
+    const inner = innerDiagramOf(model) as Diagram
+    expect(inner._type).toBe('SimpleSpaceDiagram')
+    expect(inner._parent).toBe(model)
+  })
+
+  it('numbers new blocks', () => {
+    const { diagram, block } = setup()
+    block(diagram, 0, 0)
+    expect(block(diagram, 200, 0).model?.['name']).toBe('Block 2')
+  })
+
+  it('connects two blocks with or without an arrow', () => {
+    const { engine, diagram, block } = setup()
+    const a = block(diagram, 0, 0)
+    const b = block(diagram, 300, 0)
+    const line = createEdge(engine, { kind: 'SimpleSpaceConnection', diagram, tail: a, head: b }).view as View
+    const arrow = createEdge(engine, { kind: 'SimpleSpaceArrow', diagram, tail: a, head: b }).view as View
+    expect(line.model?.['showArrow']).toBe(false)
+    expect(arrow.model?.['showArrow']).toBe(true)
+    expect(line.model?.['source']).toBe(a.model)
+    expect(simpleSpaceOf(diagram)?.['connections']).toHaveLength(2)
+  })
+
+  it('only joins blocks of the same level, and not a block to itself', () => {
+    const { engine, diagram, block } = setup()
+    const a = block(diagram, 0, 0)
+    const b = block(diagram, 300, 0)
+    const inside = block(innerDiagramOf(a.model) as Diagram, 0, 0)
+    expect(canConnect('SimpleSpaceArrow', a, b)).toBe(true)
+    expect(canConnect('SimpleSpaceArrow', a, a)).toBe(false)
+    expect(canConnect('SimpleSpaceArrow', a, inside)).toBe(false)
+    expect(() => createEdge(engine, { kind: 'SimpleSpaceArrow', diagram, tail: a, head: inside })).toThrow()
+  })
+
+  it('draws the arrow head only when the connection has an arrow', () => {
+    const { engine, diagram, block, repository } = setup()
+    const a = block(diagram, 0, 0)
+    const b = block(diagram, 300, 0)
+    const line = createEdge(engine, { kind: 'SimpleSpaceConnection', diagram, tail: a, head: b }).view as View
+    const arrow = createEdge(engine, { kind: 'SimpleSpaceArrow', diagram, tail: a, head: b }).view as View
+    const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
+    expect(layout.edges.get(line._id)?.headEnd.style).toBe('flat')
+    expect(layout.edges.get(arrow._id)?.headEnd.style).toBe('solidArrow')
+  })
+
+  it('wraps long text and grows the block to hold it', () => {
+    const { engine, diagram, block, repository } = setup()
+    const a = block(diagram, 0, 0)
+    engine.transact('Rename', (b) => b.set(a.model as Elem, 'name', Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ')))
+    const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
+    const node = layout.nodes.get(a._id)
+    expect((node?.data as BlockData).lines.length).toBeGreaterThan(1)
+    expect(node?.box.height).toBeGreaterThan(90)
+  })
+})
+
+describe('nesting and navigation', () => {
+  it('enters a block through its inner diagram and leaves it again', () => {
+    const { diagram, block } = setup()
+    const a = block(diagram, 0, 0)
+    const inner = openTargetOf(a) as Diagram
+    expect(inner).toBe(innerDiagramOf(a.model))
+    expect(parentDiagramOf(inner)).toBe(diagram)
+    expect(parentDiagramOf(diagram)).toBeNull()
+  })
+
+  it('nests to several levels and lists them for the breadcrumb', () => {
+    const { diagram, block } = setup()
+    const a = block(diagram, 0, 0)
+    const innerA = innerDiagramOf(a.model) as Diagram
+    const b = block(innerA, 0, 0)
+    const innerB = innerDiagramOf(b.model) as Diagram
+    const c = block(innerB, 0, 0)
+    const innerC = innerDiagramOf(c.model) as Diagram
+    expect(crumbsOf(innerC).map((x) => x.diagram)).toEqual([diagram, innerA, innerB, innerC])
+    expect(crumbsOf(innerC).map((x) => x.title).slice(1)).toEqual(['Block 1', 'Block 1', 'Block 1'])
+    expect(parentDiagramOf(innerC)).toBe(innerB)
+  })
+
+  it('moving a block keeps what is inside it', () => {
+    const { engine, diagram, block, repository } = setup()
+    const a = block(diagram, 0, 0) as NodeView
+    const innerA = innerDiagramOf(a.model) as Diagram
+    block(innerA, 10, 10)
+    engine.transact('Move', (b) => {
+      b.set(a, 'left', 500)
+      b.set(a, 'top', 400)
+    })
+    expect(innerDiagramOf(a.model)).toBe(innerA)
+    expect(innerA.ownedViews).toHaveLength(1)
+    const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
+    expect(layout.nodes.get(a._id)?.box.left).toBe(500)
+  })
+
+  it('shows how many blocks are inside', () => {
+    const { diagram, block, repository } = setup()
+    const a = block(diagram, 0, 0)
+    block(innerDiagramOf(a.model) as Diagram, 0, 0)
+    block(innerDiagramOf(a.model) as Diagram, 200, 0)
+    const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
+    expect((layout.nodes.get(a._id)?.data as BlockData).inside).toBe(2)
+  })
+})
+
+describe('.mdj round trip', () => {
+  it('writes and re-reads nested blocks, connections and styles', () => {
+    const { engine, project, diagram, block } = setup()
+    const a = block(diagram, 0, 0)
+    const b = block(diagram, 300, 0)
+    createEdge(engine, { kind: 'SimpleSpaceArrow', diagram, tail: a, head: b })
+    const innerA = innerDiagramOf(a.model) as Diagram
+    block(innerA, 20, 20)
+    engine.transact('Style', (t) => {
+      t.set(a, 'fillColor', '#ffcc00')
+      t.set(a, 'font', { ...(a.font as object), size: 20 })
+    })
+    const text = writeMdj(project)
+    const back = readMdj(text)
+    expect(back.warnings).toEqual([])
+    expect(writeMdj(back.project)).toBe(text)
+    expect(validateModel(back.project)).toEqual([])
+    const types = new Set(Array.from(walk(back.project)).map((e) => e._type))
+    for (const t of ['SimpleSpaceSpace', 'SimpleSpaceBlock', 'SimpleSpaceConnection', 'SimpleSpaceDiagram', 'SimpleSpaceBlockView', 'SimpleSpaceConnectionView']) expect(types).toContain(t)
+    const top = Array.from(walk(back.project)).find((e) => e._type === 'SimpleSpaceDiagram' && isSimpleSpaceDiagram(e) && simpleSpaceOf(e)?._type === 'SimpleSpaceSpace') as Diagram
+    expect(top.ownedViews.filter((v) => isKindOf(v, 'NodeView'))).toHaveLength(2)
+    const reBlock = (top.ownedViews[0] as NodeView).model as Elem
+    expect(innerDiagramOf(reBlock)?.ownedViews).toHaveLength(1)
+  })
+
+  it('undoes a block together with its inner diagram', () => {
+    const { engine, diagram, block } = setup()
+    const a = block(diagram, 0, 0)
+    engine.undo()
+    expect(diagram.ownedViews).toEqual([])
+    expect(simpleSpaceOf(diagram)?.['blocks']).toEqual([])
+    expect(simpleSpaceOf(diagram)?.['blocks']).not.toContain(a.model)
+  })
+})

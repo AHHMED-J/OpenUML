@@ -1,7 +1,7 @@
 /** Working Diagrams: the list of open diagrams (bound to the same state as the tab strip). */
 import { useEffect, useRef, type RefObject } from 'react'
 import type React from 'react'
-import { idef0DiagramLabel, isKindOf, type Diagram } from '../../model'
+import { idef0DiagramLabel, isKindOf, simpleSpaceTitle, type Diagram } from '../../model'
 import { projectStore, useProjectStore } from '../../store'
 import { TypeIcon, UiIcon } from '../icons'
 import { uiStore, useUiStore, type ToolbarMode } from '../uiStore'
@@ -46,6 +46,7 @@ export function useActiveRowInView<E extends HTMLElement>(row: string, activeId:
 
 export function diagramLabel(d: Diagram): string {
   const name = d.name || `(${d._type.replace(/^UML/, '')})`
+  if (isKindOf(d, 'SimpleSpaceDiagram')) return simpleSpaceTitle(d)
   return isKindOf(d, 'IDEF0Diagram') ? idef0DiagramLabel(d, name) : name
 }
 

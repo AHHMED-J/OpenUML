@@ -2395,3 +2395,81 @@ body.dock-dragging * {
     opacity: 0;
   }
 }
+
+/* Simple Space: one sidebar (tools on top, the look of the selection below) and the level breadcrumb. */
+.space-aside {
+  width: 240px;
+  flex: none;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+.space-sidebar {
+  min-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px;
+}
+.space-heading {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted, inherit);
+  opacity: 0.8;
+}
+.space-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.space-sidebar textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.space-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.space-crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.space-crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.space-crumb {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+button.space-crumb:hover {
+  background: var(--hover, rgba(127, 127, 127, 0.15));
+}
+.space-crumb.current {
+  font-weight: 600;
+  cursor: default;
+}
+.space-sidebar .prop-row > .button {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.space-leave {
+  margin-top: auto;
+}

@@ -90,6 +90,9 @@ const diamond = <path d="M8 2.5l5 5.5-5 5.5-5-5.5z" />
 
 function relationshipGlyph(kind: string): React.ReactNode {
   switch (kind) {
+    case 'SimpleSpaceConnection':
+      return <line x1={2} y1={8} x2={14} y2={8} />
+    case 'SimpleSpaceArrow':
     case 'IDEF0Arrow':
       return (
         <>
@@ -563,6 +566,17 @@ function typeGlyph(type: string): React.ReactNode {
       return <path d="M8 2v12" />
     case 'RADInteractionLink':
       return <path d="M2 8h12" strokeWidth={2.4} />
+    case 'SimpleSpaceDiagram':
+      return diagramIcon(
+        <>
+          <rect x={3.5} y={4.5} width={4} height={3.2} rx={1} />
+          <rect x={9} y={8.5} width={4} height={3.2} rx={1} />
+          <path d="M7.5 6.1h1.5v4.4h0" />
+        </>
+      )
+    case 'SimpleSpaceSpace':
+    case 'SimpleSpaceBlock':
+      return <rect x={2.5} y={4.5} width={11} height={7} rx={2} fill="var(--surface)" />
     case 'RADDiagram':
       return diagramIcon(
         <>
@@ -787,6 +801,7 @@ const NODE_KIND_TYPES: Record<string, string> = {
   RADPartBranch: 'RADPartBranch',
   RADStateLine: 'RADStateLine',
   RADInteractionLink: 'RADInteractionLink',
+  SimpleSpaceBlock: 'SimpleSpaceBlock',
   Component: 'UMLComponent',
   Artifact: 'UMLArtifact',
   Subsystem: 'UMLSubsystem',
@@ -838,6 +853,7 @@ export type UiIconName =
   | 'sidebar'
   | 'navigator'
   | 'close'
+  | 'chevron-left'
   | 'chevron-right'
   | 'chevron-down'
   | 'lock'
@@ -888,6 +904,8 @@ function uiGlyph(name: UiIconName): React.ReactNode {
       return <path d="M2 3h12v10H2zM10 3v10" />
     case 'close':
       return <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+    case 'chevron-left':
+      return <path d="M10 4L6 8l4 4" />
     case 'chevron-right':
       return <path d="M6 4l4 4-4 4" />
     case 'chevron-down':

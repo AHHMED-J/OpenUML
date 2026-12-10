@@ -7,6 +7,8 @@ import { useCanvasMode } from '../canvasMode'
 import { PanelBoundary } from '../components/PanelBoundary'
 import { TypeIcon, UiIcon } from '../icons'
 import { uiStore, useUiStore } from '../uiStore'
+import { SpaceCrumbs } from '../simplespace/SpaceCrumbs'
+import { useSimpleSpaceActive } from '../simplespace/useSimpleSpace'
 import { diagramLabel, openDiagramContextMenu, useActiveRowInView, useOpenDiagrams, useTabRowShown } from './WorkingDiagrams'
 
 class EditorBoundary extends Component<{ children: React.ReactNode; resetKey: string }, { error: Error | null }> {
@@ -134,12 +136,19 @@ export function DiagramArea(): React.JSX.Element {
   const gridSize = useUiStore((s) => s.prefs.gridSize)
   const defaultFontSize = useUiStore((s) => s.prefs.defaultFontSize)
   const canvas = useCanvasMode()
+  const simple = useSimpleSpaceActive()
 
   return (
     <main className="diagram-area" aria-label="Diagram">
-      <PanelBoundary name="Diagram tabs">
-        <DiagramTabs />
-      </PanelBoundary>
+      {simple ? (
+        <PanelBoundary name="Levels">
+          <SpaceCrumbs />
+        </PanelBoundary>
+      ) : (
+        <PanelBoundary name="Diagram tabs">
+          <DiagramTabs />
+        </PanelBoundary>
+      )}
       <div
         className="canvas-host"
         onContextMenu={(e) => {

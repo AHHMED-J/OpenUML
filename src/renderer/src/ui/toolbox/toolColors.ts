@@ -40,6 +40,7 @@ const BY_KIND: Readonly<Record<string, ToolColor>> = {
   Partition: 'package',
   HorizontalPartition: 'package',
   RADRole: 'package',
+  SimpleSpaceBlock: 'classifier',
   // Use cases.
   Actor: 'usecase',
   UseCase: 'usecase',
