@@ -113,6 +113,8 @@ export interface DiagramHooks {
    * `longCanvasExtent`) and a diagram opened without a zoom of its own fits its width.
    */
   longCanvas?: boolean
+  /** A zoom range wider than the standard 10%-300% while this diagram type is on screen. */
+  zoomLimits?: { readonly min: number; readonly max: number }
   /** Screen-only drawing over the diagram, inside the zoomed SVG group (never exported). */
   SvgOverlay?: ComponentType<OverlayProps>
   /** HTML over the canvas (popovers), positioned in diagram coordinates times `zoom`. */

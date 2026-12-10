@@ -15,7 +15,7 @@ export * from './navigation'
 
 export function registerSimpleSpaceNotations(): void {
   registerSimpleSpaceQuickEdit()
-  registerDiagramHooks('SimpleSpaceDiagram', { longCanvas: true })
+  registerDiagramHooks('SimpleSpaceDiagram', { longCanvas: true, zoomLimits: { min: 0.02, max: 8 } })
   registerNodeNotation('SimpleSpaceBlockView', { layout: layoutBlock, Render: BlockNode, openTarget: openTargetOf })
   registerEdgeNotation('SimpleSpaceConnectionView', {
     connectKind: 'SimpleSpaceConnection',

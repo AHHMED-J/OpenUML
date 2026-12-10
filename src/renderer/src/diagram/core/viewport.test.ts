@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { rect } from './geometry'
 import { GRID, ZOOM } from './style'
 import {
@@ -7,6 +7,7 @@ import {
   longCanvasExtent,
   LONG_CANVAS_MIN_OPEN_ZOOM,
   clampZoom,
+  setZoomLimits,
   exportBounds,
   gridLineSpacing,
   sanitizeGridSize,
@@ -108,5 +109,22 @@ describe('fitWidthZoom', () => {
     // Content that fits between 80% and 100% still fits its width.
     expect(fitWidthZoom(1100, 1000, LONG_CANVAS_MIN_OPEN_ZOOM)).toBeCloseTo(980 / 1110, 10)
     expect(fitWidthZoom(300, 1000, LONG_CANVAS_MIN_OPEN_ZOOM)).toBe(1)
+  })
+})
+
+describe('zoom limits of a diagram type', () => {
+  afterEach(() => setZoomLimits(undefined))
+
+  it('allows a wider range and multiplies per step while one is set', () => {
+    expect(clampZoom(0.03)).toBe(0.1)
+    expect(clampZoom(6)).toBe(3)
+    setZoomLimits({ min: 0.02, max: 8 })
+    expect(clampZoom(0.03)).toBe(0.03)
+    expect(clampZoom(6)).toBe(6)
+    expect(clampZoom(50)).toBe(8)
+    expect(stepZoom(1, 1)).toBe(1.25)
+    expect(stepZoom(1, -2)).toBe(0.64)
+    setZoomLimits(undefined)
+    expect(stepZoom(1, 1)).toBe(1.1)
   })
 })

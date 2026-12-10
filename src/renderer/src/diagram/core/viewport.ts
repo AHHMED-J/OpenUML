@@ -43,15 +43,37 @@ export function snapWithDeadZone(
 // Zoom
 // ---------------------------------------------------------------------------
 
-/** Clamps a zoom factor to [ZOOM.min, ZOOM.max] and removes floating point drift. */
+export interface ZoomLimits {
+  readonly min: number
+  readonly max: number
+}
+
+const DEFAULT_LIMITS: ZoomLimits = { min: ZOOM.min, max: ZOOM.max }
+let limits: ZoomLimits = DEFAULT_LIMITS
+
+/** The zoom range of the diagram on screen: 10%-300%, or the wider one its type asks for. */
+export function zoomLimits(): ZoomLimits {
+  return limits
+}
+
+/** Sets the zoom range of the diagram on screen (`undefined` = the standard one). */
+export function setZoomLimits(next: ZoomLimits | undefined): void {
+  limits = next ?? DEFAULT_LIMITS
+}
+
+/** Clamps a zoom factor to the zoom range and removes floating point drift. */
 export function clampZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return ZOOM.default
-  const clamped = Math.min(ZOOM.max, Math.max(ZOOM.min, zoom))
+  const clamped = Math.min(limits.max, Math.max(limits.min, zoom))
   return Math.round(clamped * 1000) / 1000
 }
 
-/** Zoom in (`steps` > 0) or out (`steps` < 0) by `steps × ZOOM.step`, clamped. */
+/**
+ * Zoom in (`steps` > 0) or out (`steps` < 0) by `steps × ZOOM.step`, clamped. With a wide range
+ * (Simple Space) each step multiplies the zoom by 1.25 instead, so it reaches far with few steps.
+ */
 export function stepZoom(zoom: number, steps: number): number {
+  if (limits !== DEFAULT_LIMITS) return clampZoom(zoom * Math.pow(1.25, steps))
   // Work in tenths to avoid accumulating 0.1 rounding errors.
   const tenths = Math.round(zoom / ZOOM.step) + steps
   return clampZoom(tenths * ZOOM.step)

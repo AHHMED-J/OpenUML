@@ -2481,3 +2481,15 @@ button.space-crumb:hover {
   text-transform: uppercase;
   color: var(--text-muted);
 }
+.space-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.space-zoom {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}

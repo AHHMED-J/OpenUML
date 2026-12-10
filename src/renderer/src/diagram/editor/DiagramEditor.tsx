@@ -18,6 +18,7 @@ import {
   canvasExtent,
   canvasPalette,
   clampZoom,
+  setZoomLimits,
   fitWidthZoom,
   longCanvasExtent,
   LONG_CANVAS_MIN_OPEN_ZOOM,
@@ -307,6 +308,13 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const canvasWidth = canvasExtent(bounds ? bounds.left + bounds.width : 0, viewport.width, zoom)
   const longCanvas = env ? hooksFor(env.diagram)?.longCanvas === true : false
   const canvasHeight = (longCanvas ? longCanvasExtent : canvasExtent)(bounds ? bounds.top + bounds.height : 0, viewport.height, zoom)
+
+  // The zoom range of the diagram type (Simple Space zooms far in and out) holds while it is on screen.
+  const limitsOf = env ? hooksFor(env.diagram)?.zoomLimits : undefined
+  useLayoutEffect(() => {
+    setZoomLimits(limitsOf)
+    return () => setZoomLimits(undefined)
+  }, [limitsOf])
 
   // A long canvas (RAD) opened without a zoom of its own fits the width of its roles, once.
   const fitted = useRef(false)
