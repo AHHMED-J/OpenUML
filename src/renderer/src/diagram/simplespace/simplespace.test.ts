@@ -475,3 +475,22 @@ describe('title and paragraph', () => {
     expect(regions[0]?.enterNext).toBe(true)
   })
 })
+
+describe('text on resize', () => {
+  it('grows and shrinks with the block, rounded to whole points; a one-way stretch keeps the size that fits both ways', async () => {
+    const { scaleTextOnResize } = await import('./index')
+    const { engine, diagram, repository } = setup()
+    const measurer = new FixedWidthTextMeasurer()
+    const resize = (view: NodeView, from: { left: number; top: number; width: number; height: number }, to: { width: number; height: number }): number => {
+      engine.transact('Resize', (b) => scaleTextOnResize(b, { engine, diagram, measurer }, view, from, { ...from, ...to }))
+      return (repository.get(view._id) as unknown as { font: { size: number } }).font.size
+    }
+    const from = { left: 0, top: 0, width: 160, height: 90 }
+    const grow = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 0, top: 0, width: 160, height: 90 }).view as NodeView
+    expect(resize(grow, from, { width: 320, height: 180 })).toBe(26)
+    const shrink = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 300, top: 0, width: 160, height: 90 }).view as NodeView
+    expect(resize(shrink, from, { width: 80, height: 45 })).toBe(7)
+    const stretch = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 600, top: 0, width: 160, height: 90 }).view as NodeView
+    expect(resize(stretch, from, { width: 320, height: 90 })).toBe(13)
+  })
+})

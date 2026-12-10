@@ -1090,7 +1090,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         return
       }
       case 'resize':
-        if (g.rect !== g.box) resizeNode(en, g.id, g.rect)
+        if (g.rect !== g.box) resizeNode(en, g.id, g.rect, g.box)
         return
       case 'divider':
         if (g.moved) resizeSubView(en, g.divider.viewId, g.y - g.divider.top)

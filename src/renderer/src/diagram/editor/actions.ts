@@ -74,6 +74,8 @@ export interface ToolSpec {
 export interface DiagramHooks {
   /** Runs inside every geometry operation of the diagram before the geometry write-back (e.g. auto-numbering). */
   normalize?(b: OperationBuilder, env: DiagramEnv): void
+  /** A node was resized from `from` to `to` (inside the same operation): e.g. its text grows with it. */
+  resized?(b: OperationBuilder, env: DiagramEnv, view: NodeView, from: Rect, to: Rect): void
   /** Handles the delete gesture; returns the views it left to the default deletion. */
   deleteViews?(env: DiagramEnv, views: readonly View[]): View[]
   /** Reconnects an edge end (`at`: where it was released); `undefined` = use the default. */
@@ -225,7 +227,7 @@ export function setCreationScale(scale: number): void {
  */
 function applyDefaultFontSize(b: OperationBuilder, env: DiagramEnv, from: number): void {
   const scale = creationScale
-  const size = Math.round((env.defaultFontSize ?? DEFAULT_FONT.size) * scale * 100) / 100
+  const size = Math.round((env.defaultFontSize ?? DEFAULT_FONT.size) * scale)
   if (size === DEFAULT_FONT.size || !(size > 0)) return
   const repo = env.engine.repository
   const visit = (el: Elem): void => {
@@ -457,10 +459,13 @@ export function resizeSubView(env: DiagramEnv, viewId: string, height: number): 
 }
 
 /** Sets a node's bounds (handles enforce the minimum size before calling). */
-export function resizeNode(env: DiagramEnv, id: string, rect: Rect): void {
+export function resizeNode(env: DiagramEnv, id: string, rect: Rect, from?: Rect): void {
   const view = env.engine.repository.get(id)
   if (!isKindOf(view, 'NodeView')) return
-  withGeometry(env, 'Resize', () => setViewBounds(env.engine, view, rect))
+  withGeometry(env, 'Resize', (b) => {
+    setViewBounds(env.engine, view, rect)
+    if (from) hooksFor(env.diagram)?.resized?.(b, env, view, from, rect)
+  })
 }
 
 /** Replaces the points of an edge (oblique edges are simplified); ends are re-attached. */
