@@ -16,6 +16,7 @@ import {
   type View
 } from '../../model'
 import { addDiagramItemsFor } from '../../ui/modelActions'
+import { explorerChildren, searchTree } from '../../ui/explorer/tree'
 import { palettesFor } from '../../ui/toolbox/palettes'
 import { FixedWidthTextMeasurer } from '../core'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
@@ -47,6 +48,14 @@ describe('creating a space', () => {
   it('is offered by Add Diagram on a project', () => {
     const { project } = setup()
     expect(addDiagramItemsFor(project).map((i) => i.kind)).toContain('SimpleSpaceDiagram')
+  })
+
+  it('is not part of the Model Explorer or its search', () => {
+    const { project, block, diagram } = setup()
+    block(diagram, 0, 0)
+    expect(explorerChildren(project).map((e) => e._type)).not.toContain('SimpleSpaceSpace')
+    expect(searchTree(project, 'Block')).toEqual([])
+    expect(searchTree(project, 'Space')).toEqual([])
   })
 
   it('has its own tools and no annotations', () => {

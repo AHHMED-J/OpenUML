@@ -103,7 +103,7 @@ export function NoDiagram(): React.JSX.Element {
     return (
       <div className="canvas-message">
         <span>No diagram is open.</span>
-        <span className="muted">Double-click a diagram in the Model Explorer, or use Model › Add Diagram.</span>
+        <span className="muted">Double-click a diagram in the Model Explorer (a Simple Space is in Working Diagrams), or use Model › Add Diagram.</span>
       </div>
     )
   }

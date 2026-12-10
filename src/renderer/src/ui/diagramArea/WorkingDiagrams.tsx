@@ -12,12 +12,18 @@ export function openDiagramContextMenu(e: React.MouseEvent, diagramId: string): 
   uiStore.getState().openContextMenu({ x: e.clientX, y: e.clientY, menu: 'working-diagrams', targetId: diagramId })
 }
 
+/** A Simple Space diagram that shows the inside of a block (not the top level of a space). */
+function isInsideBlock(d: Diagram): boolean {
+  return isKindOf(d, 'SimpleSpaceDiagram') && isKindOf(d._parent, 'SimpleSpaceBlock')
+}
+
 export function useOpenDiagrams(): { diagrams: Diagram[]; activeId: string | null } {
   useProjectStore((s) => s.version)
   const ids = useProjectStore((s) => s.openDiagramIds)
   const activeId = useProjectStore((s) => s.activeDiagramId)
   const repo = useProjectStore((s) => s.repository)
-  const diagrams = ids.map((id) => repo.get(id)).filter((d): d is Diagram => isKindOf(d, 'Diagram'))
+  // The levels inside a Simple Space block are reached through the space (its breadcrumb), not listed.
+  const diagrams = ids.map((id) => repo.get(id)).filter((d): d is Diagram => isKindOf(d, 'Diagram') && !isInsideBlock(d))
   return { diagrams, activeId }
 }
 
@@ -52,7 +58,13 @@ export function diagramLabel(d: Diagram): string {
 
 /** Working Diagrams body (the panel chrome and header come from the dock). */
 export function WorkingDiagrams(): React.JSX.Element {
-  const { diagrams, activeId } = useOpenDiagrams()
+  const { diagrams: open, activeId } = useOpenDiagrams()
+  // Simple Spaces have their own section below.
+  const diagrams = open.filter((d) => !isKindOf(d, 'SimpleSpaceDiagram'))
+  useProjectStore((s) => s.version)
+  const repo = useProjectStore((s) => s.repository)
+  // Simple Spaces are not in the Model Explorer: they are opened from here.
+  const spaces = repo.diagrams().filter((d) => isKindOf(d, 'SimpleSpaceDiagram') && !isInsideBlock(d))
   const list = useActiveRowInView<HTMLDivElement>('.list-row.selected', activeId)
   return (
     <div className="panel working-diagrams">
@@ -89,6 +101,30 @@ export function WorkingDiagrams(): React.JSX.Element {
             </button>
           </div>
         ))}
+        {spaces.length > 0 ? (
+          <>
+            <div className="list-heading">Simple Spaces</div>
+            {spaces.map((d) => (
+              <div
+                key={d._id}
+                role="option"
+                aria-selected={d._id === activeId}
+                tabIndex={0}
+                className={`list-row${d._id === activeId ? ' selected' : ''}`}
+                onClick={() => projectStore.getState().openDiagram(d._id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    projectStore.getState().openDiagram(d._id)
+                  }
+                }}
+              >
+                <TypeIcon type={d._type} />
+                <span className="list-label">{diagramLabel(d)}</span>
+              </div>
+            ))}
+          </>
+        ) : null}
       </div>
     </div>
   )

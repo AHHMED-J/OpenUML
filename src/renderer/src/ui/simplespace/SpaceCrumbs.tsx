@@ -2,7 +2,7 @@
 import type React from 'react'
 import { crumbsOf } from '../../diagram'
 import { UiIcon } from '../icons'
-import { goToLevel, useActiveSimpleSpace } from './useSimpleSpace'
+import { goToLevel, leaveSimpleSpace, useActiveSimpleSpace } from './useSimpleSpace'
 
 export function SpaceCrumbs(): React.JSX.Element | null {
   const diagram = useActiveSimpleSpace()
@@ -11,7 +11,13 @@ export function SpaceCrumbs(): React.JSX.Element | null {
   const up = crumbs.length > 1 ? crumbs[crumbs.length - 2] : null
   return (
     <nav className="space-crumbs" aria-label="Levels">
-      <button className="icon-button" aria-label="Back one level" data-tip="Back one level" disabled={!up} onClick={() => up && goToLevel(up.diagram)}>
+      {/* One level up; from the top level it leaves the space for the full window. */}
+      <button
+        className="icon-button"
+        aria-label={up ? 'Back one level' : 'Back to all diagrams'}
+        data-tip={up ? 'Back one level' : 'Back to all diagrams'}
+        onClick={() => (up ? goToLevel(up.diagram) : leaveSimpleSpace())}
+      >
         <UiIcon name="chevron-left" size={14} />
       </button>
       <ol>

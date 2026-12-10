@@ -18,7 +18,6 @@ import {
   fieldOf,
   icomCodes,
   idef0DiagramLabel,
-  simpleSpaceTitle,
   isElem,
   isIdef0Function,
   isKindOf,
@@ -125,7 +124,8 @@ function isBoxArrow(el: Elem): boolean {
 
 /** Whether `child` is listed under its owner (views and box arrows are not). */
 function listedChild(child: unknown): child is Elem {
-  return isElem(child) && !isKindOf(child, 'View') && !isBoxArrow(child)
+  // Simple Space has its own sidebar; its spaces and blocks are not part of the model tree.
+  return isElem(child) && !isKindOf(child, 'View') && !isBoxArrow(child) && !isKindOf(child, 'SimpleSpaceSpace')
 }
 
 /** Children shown under `el` in the explorer, in display order (IDEF0 boxes by box number). */
@@ -190,7 +190,6 @@ export function explorerLabel(el: Elem, showStereotype = true): string {
     label = `(${typeDisplayName(el._type)})`
   }
   if (isKindOf(el, 'IDEF0Diagram')) label = idef0DiagramLabel(el, label)
-  else if (isKindOf(el, 'SimpleSpaceDiagram')) label = simpleSpaceTitle(el)
   else if (isIdef0Function(el)) label = `${nodeNumber(el)} ${label}`
   if (showStereotype) {
     const st = variantText(el['stereotype'])
