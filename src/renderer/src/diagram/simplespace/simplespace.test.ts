@@ -165,7 +165,8 @@ describe('block text and corners', () => {
     const t = setup()
     const v = t.block(t.diagram, 0, 0)
     const regions = () => layoutOf(t, v).regions
-    expect(regions().map((r) => r.target.kind)).toEqual(['custom'])
+    // A new block is titled: its title, then an empty paragraph under it that Enter opens.
+    expect(regions().map((r) => r.target.kind)).toEqual(['custom', 'field'])
     expect(regions()[0]?.inPlace).toBeDefined()
     t.engine.transact('Text', (b) => b.set(v.model as Elem, 'body', 'More'))
     expect(regions().map((r) => r.target.kind)).toEqual(['custom', 'field'])
@@ -445,5 +446,32 @@ describe('export', () => {
     expect(out.bounds.height).toBeGreaterThan(350)
     expect(out.svg).toContain('Block 1')
     expect(out.svg).toContain('stroke-width="3"')
+  })
+})
+
+describe('title and paragraph', () => {
+  it('Enter on the title moves on to the paragraph, which exists even when empty', () => {
+    const { engine, diagram, repository } = setup()
+    const v = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 0, top: 0 }).view as NodeView
+    engine.transact('title', (b) => b.set((repository.get(v.model!._id) as Elem), 'name', 'Intro'))
+    const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
+    const regions = layout.nodes.get(v._id)?.regions ?? []
+    expect(regions.map((r) => r.target.kind)).toEqual(['custom', 'field'])
+    expect(regions[0]?.enterNext).toBe(true)
+    expect(regions[1]?.text).toBe('')
+    // The empty paragraph sits under the title, inside the block.
+    const block = layout.nodes.get(v._id)?.box
+    expect(regions[1]!.box.top).toBeGreaterThan(regions[0]!.box.top)
+    expect(regions[1]!.box.top + regions[1]!.box.height).toBeLessThanOrEqual(block!.top + block!.height)
+  })
+
+  it('a block with no title and no paragraph is edited through its title only', () => {
+    const { engine, diagram, repository } = setup()
+    const v = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 0, top: 0 }).view as NodeView
+    engine.transact('title', (b) => b.set(v.model as Elem, 'name', ''))
+    const layout = computeDiagramLayout(diagram, repository, new FixedWidthTextMeasurer())
+    const regions = layout.nodes.get(v._id)?.regions ?? []
+    expect(regions.map((r) => r.target.kind)).toEqual(['custom'])
+    expect(regions[0]?.enterNext).toBe(true)
   })
 })

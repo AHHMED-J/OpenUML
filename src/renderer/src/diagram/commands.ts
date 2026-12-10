@@ -37,6 +37,7 @@ export const DiagramCommandIds = {
   zoomOut: 'view.zoom-out',
   actualSize: 'view.actual-size',
   fitToWindow: 'view.fit-to-window',
+  zoomToSelection: 'view.zoom-to-selection',
   lineRectilinear: 'format.linestyle.rectilinear',
   lineOblique: 'format.linestyle.oblique',
   lineRoundRect: 'format.linestyle.roundrect',
@@ -326,6 +327,15 @@ export function registerDiagramCommands(registry: CommandRegistry, ctx: DiagramC
   add({ id: DiagramCommandIds.zoomIn, label: 'Zoom In', isEnabled: hasDiagram, run: () => zoomTo(stepZoom(ctx.getZoom(), 1)) })
   add({ id: DiagramCommandIds.zoomOut, label: 'Zoom Out', isEnabled: hasDiagram, run: () => zoomTo(stepZoom(ctx.getZoom(), -1)) })
   add({ id: DiagramCommandIds.actualSize, label: 'Actual Size', isEnabled: hasDiagram, run: () => zoomTo(ZOOM.default) })
+  add({
+    id: DiagramCommandIds.zoomToSelection,
+    label: 'Zoom to Selection',
+    isEnabled: hasSelection,
+    run: () => {
+      const id = state().selectedViewIds[0]
+      if (id) getActiveEditor(state().activeDiagramId)?.zoomToView(id)
+    }
+  })
   add({
     id: DiagramCommandIds.fitToWindow,
     label: 'Fit to Window',

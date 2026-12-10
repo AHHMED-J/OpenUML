@@ -103,11 +103,15 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       // An empty block offers its title; a block with a paragraph only edits that paragraph.
       if (c.t.length > 0 || c.b.length === 0) {
         const h = Math.max(titleHeight, c.t.length * titleHeight)
-        regions.push({ box: { left, top: c.t.length > 0 ? top : s.textTop + (s.textRoom - h) / 2, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: titleFont, inPlace })
+        regions.push({ box: { left, top: c.t.length > 0 ? top : s.textTop + (s.textRoom - h) / 2, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: titleFont, inPlace, enterNext: true })
       }
       if (c.b.length > 0) {
         const bodyTop = top + c.t.length * titleHeight + (c.t.length > 0 ? GAP : 0)
         regions.push({ box: { left, top: bodyTop, width, height: c.b.length * lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: style.font, multiline: true, inPlace })
+      } else if (c.t.length > 0) {
+        // A title without a paragraph: one empty line under it, where the paragraph is written (no layout change).
+        const bodyTop = top + c.t.length * titleHeight + GAP
+        regions.push({ box: { left, top: bodyTop, width, height: lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: style.font, multiline: true, inPlace })
       }
       return regions
     }

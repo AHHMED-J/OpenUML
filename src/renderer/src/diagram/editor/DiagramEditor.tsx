@@ -486,7 +486,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   // ---- Quick edit.
   const openRegion = useCallback((viewId: string, region: EditRegion) => {
-    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}) })
+    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}), ...(region.enterNext ? { enterNext: true } : {}) })
   }, [])
 
   const openQuickEdit = useCallback(
@@ -566,7 +566,9 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         const key = (t: EditTarget): string => ('elementId' in t ? t.elementId : t.viewId)
         const i = regions.findIndex((r) => key(r.target) === key(target))
         const next = regions[i + (action === 'next' ? 1 : -1)]
-        if (next && 'elementId' in next.target) requestEdit(current.viewId, next.target.elementId)
+        // Regions of one element (a Simple Space title and its paragraph) are opened by region, not by element.
+        const sameElement = next !== undefined && 'elementId' in next.target && 'elementId' in target && next.target.elementId === target.elementId
+        if (next && 'elementId' in next.target && !sameElement) requestEdit(current.viewId, next.target.elementId)
         else if (next) openRegion(current.viewId, next)
       }
       scrollRef.current?.focus({ preventScroll: true })
@@ -589,6 +591,23 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         const z = live.current.zoom
         const at = getScroll()
         return el ? { x: (at.x + el.clientWidth / 2) / z, y: (at.y + el.clientHeight / 2) / z } : { x: 200, y: 200 }
+      },
+      zoomToView(viewId: string) {
+        const el = scrollRef.current
+        const node = live.current.layout?.nodes.get(viewId)
+        if (!el || !node) return
+        const made = (repository.get(viewId) as { scale?: unknown } | undefined)?.scale
+        const target = clampZoom(typeof made === 'number' && made > 0 ? 1 / made : 1)
+        const box = node.box
+        const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+        const screen = { x: el.clientWidth / 2, y: el.clientHeight / 2 }
+        if (target === live.current.targetZoom) {
+          pendingScroll.current = null
+          setScroll(center.x * target - screen.x, center.y * target - screen.y)
+          return
+        }
+        pendingScroll.current = { anchor: center, screen }
+        onZoomChange(target)
       },
       zoomKeepingCenter(next: number) {
         const el = scrollRef.current
@@ -620,7 +639,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         scrollRef.current?.focus({ preventScroll: true })
       }
     }),
-    [diagramId, zoomAround, onZoomChange, openQuickEdit, getScroll, setScroll]
+    [diagramId, zoomAround, onZoomChange, openQuickEdit, getScroll, setScroll, repository]
   )
 
   useEffect(() => {

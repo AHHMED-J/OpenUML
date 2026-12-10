@@ -52,6 +52,8 @@ export interface EditRegion {
    * hides the text drawn underneath; Simple Space blocks).
    */
   readonly inPlace?: { readonly color: string; readonly background?: string }
+  /** Enter confirms and opens the next region of the view (Simple Space: title → paragraph). */
+  readonly enterNext?: boolean
 }
 
 /** One line of text placed in a box. */

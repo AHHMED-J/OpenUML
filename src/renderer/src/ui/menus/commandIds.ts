@@ -83,6 +83,7 @@ export const Cmd = {
   viewZoomOut: 'view.zoom-out',
   viewActualSize: 'view.actual-size',
   viewFitToWindow: 'view.fit-to-window',
+  viewZoomToSelection: 'view.zoom-to-selection',
   viewShowGrid: 'view.show-grid',
   viewDarkCanvas: 'view.dark-canvas',
   viewSnapToGrid: 'view.snap-to-grid',

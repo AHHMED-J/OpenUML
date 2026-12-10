@@ -20,6 +20,8 @@ export interface QuickEditState {
   readonly multiline: boolean
   /** Draws no frame: the text is edited in place, centered, in this color. */
   readonly inPlace?: { readonly color: string; readonly background?: string }
+  /** Enter confirms and opens the next region of the view (see `EditRegion.enterNext`). */
+  readonly enterNext?: boolean
 }
 
 export type QuickEditAction = 'commit' | 'add-item' | 'add-operation' | 'previous' | 'next'
@@ -78,6 +80,11 @@ export function QuickEditor({ state, zoom, onCommit, onCancel }: QuickEditorProp
     const mod = e.metaKey || e.ctrlKey
     if (e.key === 'Escape') {
       e.preventDefault()
+      // Text edited in place (Simple Space) is kept on Escape, like a click outside; elsewhere Escape cancels.
+      if (state.inPlace) {
+        finish('commit')
+        return
+      }
       done.current = true
       onCancel()
     } else if (e.key === 'Enter' && mod) {
@@ -85,7 +92,7 @@ export function QuickEditor({ state, zoom, onCommit, onCancel }: QuickEditorProp
       finish(e.shiftKey ? 'add-operation' : 'add-item')
     } else if (e.key === 'Enter' && !(state.multiline && e.shiftKey)) {
       e.preventDefault()
-      finish('commit')
+      finish(state.enterNext ? 'next' : 'commit')
     } else if (!state.multiline && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault()
       finish(e.key === 'ArrowUp' ? 'previous' : 'next')

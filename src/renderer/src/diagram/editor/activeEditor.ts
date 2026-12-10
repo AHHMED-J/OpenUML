@@ -12,6 +12,8 @@ export interface EditorHandle {
   fitToWindow(): void
   /** Sets the zoom keeping the viewport center fixed. */
   zoomKeepingCenter(zoom: number): void
+  /** Zooms to the zoom the view was made at (its `scale`: 1/scale; 100% without one) and centers it. */
+  zoomToView(viewId: string): void
   /** Opens inline editing on a view (its name). */
   openQuickEdit(viewId: string): void
   /** Moves keyboard focus to the canvas. */
