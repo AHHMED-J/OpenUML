@@ -802,7 +802,11 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   // ---- Pointer handling.
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>): void => {
-    const { layout: l, env: en, selectedSet: sel, selected: selIds, tool: t, zoom: z } = live.current
+    const { env: en, selectedSet: sel, selected: selIds, tool: t, zoom: z } = live.current
+    // While a text is typed, what is drawn is the typed layout (a block grown by the typing): the press is
+    // read against it, so the handles of the grown block are where they are seen. (The focus taken below
+    // closes the edit, which keeps the grown size.)
+    const l = typedLayout.current ?? live.current.layout
     if (!l || !en) return
     scrollRef.current?.focus({ preventScroll: true })
     setActiveEditor(handle)
