@@ -2629,3 +2629,28 @@ button.space-crumb:hover {
   width: 100%;
   height: 100%;
 }
+
+/* Editor / viewer switch of a Simple Space: the eye, with the mode named; the viewer is filled in accent. */
+.space-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  margin-right: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.space-mode:hover {
+  color: var(--text);
+}
+.space-mode.viewer {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}

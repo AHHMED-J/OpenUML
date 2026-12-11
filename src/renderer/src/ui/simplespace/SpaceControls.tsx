@@ -24,13 +24,14 @@ export function SpaceControls(): React.JSX.Element {
   return (
     <div className="space-controls" role="toolbar" aria-label="Undo and zoom">
       <button
-        className={`icon-button${reader ? ' active' : ''}`}
-        data-tip={reader ? 'Back to editing (R)' : 'Reader view (R)'}
-        aria-label={reader ? 'Back to editing' : 'Reader view'}
+        className={`space-mode${reader ? ' viewer' : ''}`}
+        data-tip={reader ? 'Viewer: double-click enters a block; nothing can change. Click to edit (R)' : 'Editor: double-click edits text; Ctrl/Cmd+click enters a block. Click for viewer (R)'}
+        aria-label={reader ? 'Viewer mode, switch to editor' : 'Editor mode, switch to viewer'}
         aria-pressed={reader}
         onClick={() => uiStore.getState().setSpaceReader(!reader)}
       >
-        <UiIcon name={reader ? 'pencil' : 'eye'} />
+        <UiIcon name="eye" />
+        <span>{reader ? 'Viewer' : 'Editor'}</span>
       </button>
       {reader ? null : (
         <>

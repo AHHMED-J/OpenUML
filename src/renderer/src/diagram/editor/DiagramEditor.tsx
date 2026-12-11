@@ -51,6 +51,7 @@ import type { DiagramLayout, EditRegion, EditTarget, NodeDivider } from '../layo
 import { CanvasContext } from '../render/canvasContext'
 import { DiagramContent } from '../render/DiagramContent'
 import { nodeNotationFor } from '../render/registry'
+import { markEnterGesture } from './enterGesture'
 import { copySelection, pasteClipboard } from '../commands'
 import {
   createEdgeBetween,
@@ -114,6 +115,11 @@ export interface DiagramEditorProps {
   readonly fitOnOpen?: boolean
   /** Reader view: nothing can be changed; a click on a view that opens something (a Simple Space block) opens it. */
   readonly readOnly?: boolean
+  /**
+   * Whether a double-click on a block opens the diagram inside it. A Simple Space editor edits the text on a double-click
+   * (Ctrl/Cmd+click or "Open inside" enter); the reader and other notations open on a double-click. Default: true.
+   */
+  readonly doubleClickEnters?: boolean
   /**
    * Shows a brief, non-blocking message to the user: why a gesture was refused (a connection the
    * rules do not allow, an element that cannot be placed there). Called at most once per gesture.
@@ -247,6 +253,12 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const selectedViewIds = useProjectStore((s) => s.selectedViewIds)
   const select = useProjectStore((s) => s.select)
   const openDiagram = useProjectStore((s) => s.openDiagram)
+  /** The diagram inside a block that opens (its own inner space), or null. */
+  const innerDiagramOf = (viewId: string): Diagram | null => {
+    const view = repository.get(viewId) as View | undefined
+    const target = view ? nodeNotationFor(view).openTarget?.(view) : null
+    return target && isKindOf(target, 'Diagram') ? target : null
+  }
   const measurer = getTextMeasurer()
   const gridId = useId().replace(/:/g, '')
 
@@ -289,8 +301,9 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const gesture = useRef<Gesture | null>(null)
   const spaceDown = useRef(false)
   const readOnly = props.readOnly === true
-  const live = useRef({ zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite, readOnly })
-  live.current = { zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite, readOnly }
+  const doubleClickEnters = props.doubleClickEnters !== false
+  const live = useRef({ zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite, readOnly, doubleClickEnters })
+  live.current = { zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite, readOnly, doubleClickEnters }
   /** The view's offset in screen pixels: the scroll position, or the free pan of an infinite canvas. */
   const getScroll = useCallback((): Point => {
     if (live.current.infinite) return panRef.current
@@ -811,14 +824,18 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     }
     if (e.button !== 0) return
     if (live.current.readOnly) {
-      // Reader view: a click selects, and a view that opens something (a block) opens it; nothing is dragged or created.
-      if (hit?.kind === 'node') {
-        setSelection([hit.viewId])
-        const nodeView = repository.get(hit.viewId) as View | undefined
-        const target = nodeView ? nodeNotationFor(nodeView).openTarget?.(nodeView) : null
-        if (target && isKindOf(target, 'Diagram')) openDiagram(target._id)
-      } else setSelection([])
+      // Reader view: a click selects; a double-click opens a block (see onDoubleClick). Nothing is dragged or created.
+      setSelection(hit?.kind === 'node' ? [hit.viewId] : [])
       return
+    }
+    if (mod && !t && !live.current.doubleClickEnters && hit?.kind === 'node') {
+      // Simple Space editor: Ctrl/Cmd+click enters a block (a double-click edits its text instead).
+      const inner = innerDiagramOf(hit.viewId)
+      if (inner) {
+        markEnterGesture()
+        openDiagram(inner._id)
+        return
+      }
     }
     e.currentTarget.setPointerCapture(e.pointerId)
 
@@ -1315,9 +1332,17 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   const onDoubleClick = (e: React.MouseEvent<SVGSVGElement>): void => {
     const { layout: l, env: en, selectedSet: sel, zoom: z, tool: t } = live.current
-    if (!l || !en || t || live.current.readOnly) return
+    if (!l || !en || t) return
     const p = toDiagram(e.clientX, e.clientY)
     const hit: DiagramHit | null = hitTestDiagram(l, p, { selected: sel, zoom: z })
+    if (live.current.readOnly) {
+      // Reader view: a double-click enters a block; nothing else can change.
+      if (hit?.kind === 'node') {
+        const inner = innerDiagramOf(hit.viewId)
+        if (inner) openDiagram(inner._id)
+      }
+      return
+    }
     if (!hit) {
       // The empty role name / multiplicity slot of an (unselected) association end.
       const slot = edgeSlotAt(l, p)
@@ -1338,7 +1363,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       // Nodes that refer to something (interaction overview nodes) open their target instead.
       const nodeView = repository.get(hit.viewId) as View | undefined
       const target = nodeView ? nodeNotationFor(nodeView).openTarget?.(nodeView) : null
-      if (target && !hit.region) {
+      if (target && !hit.region && live.current.doubleClickEnters) {
         if (isKindOf(target, 'Diagram')) openDiagram(target._id)
         else select({ elements: [target._id] })
         return

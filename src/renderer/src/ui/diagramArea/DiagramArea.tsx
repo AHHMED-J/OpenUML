@@ -7,6 +7,7 @@ import { useCanvasMode } from '../canvasMode'
 import { PanelBoundary } from '../components/PanelBoundary'
 import { TypeIcon, UiIcon } from '../icons'
 import { uiStore, useUiStore } from '../uiStore'
+import { isAfterEnterGesture } from '../../diagram/editor/enterGesture'
 import { SpaceCrumbs } from '../simplespace/SpaceCrumbs'
 import { useSimpleSpaceActive } from '../simplespace/useSimpleSpace'
 import { diagramLabel, openDiagramContextMenu, useActiveRowInView, useOpenDiagrams, useTabRowShown } from './WorkingDiagrams'
@@ -156,8 +157,8 @@ export function DiagramArea(): React.JSX.Element {
           // The diagram editor may show its own menu (it then prevents the default).
           if (e.defaultPrevented || !activeId) return
           e.preventDefault()
-          // The reader view has no editing menu.
-          if (reader) return
+          // The reader view has no editing menu; a Ctrl+click that entered a block is not a menu request.
+          if (reader || isAfterEnterGesture()) return
           uiStore.getState().openContextMenu({ x: e.clientX, y: e.clientY, menu: 'canvas' })
         }}
       >
@@ -168,6 +169,7 @@ export function DiagramArea(): React.JSX.Element {
               diagramId={activeId}
               tool={reader ? null : tool}
               readOnly={reader}
+              doubleClickEnters={!simple || reader}
               onToolUsed={() => uiStore.getState().toolUsed()}
               onToolExit={() => uiStore.getState().setTool(null)}
               zoom={zoom}
