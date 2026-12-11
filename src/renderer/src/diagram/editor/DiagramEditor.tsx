@@ -10,7 +10,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import type React from 'react'
 import { addAttribute, addEnumerationLiteral, addExtensionPoint, addOperation } from '../../commands'
 import { isKindOf, type Diagram, type Elem, type Point, type View } from '../../model'
-import { useProjectStore } from '../../store'
+import { projectStore, useProjectStore } from '../../store'
 import { preparePicture, PICTURE_MAX_BYTES } from '../picture/prepare'
 import {
   GRID,
@@ -250,6 +250,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const engine = useProjectStore((s) => s.engine)
   const repository = useProjectStore((s) => s.repository)
   const version = useProjectStore((s) => s.version)
+  /** Lays the diagram out again without a model change (the letter size frozen while an edit was open is released). */
+  const refreshLayout = (): void => projectStore.setState((s) => ({ version: s.version + 1 }))
   const selectedViewIds = useProjectStore((s) => s.selectedViewIds)
   const select = useProjectStore((s) => s.select)
   const openDiagram = useProjectStore((s) => s.openDiagram)
@@ -596,6 +598,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       stopLive()
       typedLayout.current = null
       endLiveText(current.viewId)
+      if (unchanged && !typed) refreshLayout()
       if (!unchanged || typed) {
         // The text and the height are one operation: one undo.
         let applied = true
@@ -654,6 +657,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     stopLive()
     typedLayout.current = null
     if (editing) endLiveText(editing.viewId)
+    refreshLayout()
     setEditing(null)
     scrollRef.current?.focus({ preventScroll: true })
   }, [editing])
