@@ -10,6 +10,7 @@ import { UiIcon, ToolIcon } from '../icons'
 import { palettesFor, SIMPLESPACE } from '../toolbox/palettes'
 import { toolColor } from '../toolbox/toolColors'
 import { leaveSimpleSpace } from './useSimpleSpace'
+import { SPACE_SHORTCUTS } from './shortcuts'
 import { runCommand } from '../app/commands'
 import { useSelectedViews } from '../properties/useSelection'
 import { Cmd } from '../menus/commandIds'
@@ -92,28 +93,16 @@ function Tools(): React.JSX.Element {
   )
 }
 
-// Every key is under the left hand.
-const SHORTCUTS: ReadonlyArray<[string, string]> = [
-  ['W A S D', 'Go to the next block'],
-  ['Tab', 'Open the block'],
-  ['Shift+Tab', 'Up one level'],
-  ['Q', 'Select'],
-  ['E / F', 'Rounded / square block'],
-  ['C / X', 'Line / arrow'],
-  ['Alt+W A S D', 'Nudge the selection'],
-  ['R', 'Reader view']
-]
-
 /** The keys of a space, folded away until asked for. */
 function Shortcuts(): React.JSX.Element {
   return (
     <details className="space-section space-shortcuts">
       <summary className="space-heading">Shortcuts</summary>
       <dl>
-        {SHORTCUTS.map(([keys, what]) => (
-          <div key={keys}>
-            <dt>{keys}</dt>
-            <dd>{what}</dd>
+        {SPACE_SHORTCUTS.map((s) => (
+          <div key={`${s.context}:${s.keys}`}>
+            <dt>{s.keys}</dt>
+            <dd>{s.what}</dd>
           </div>
         ))}
       </dl>

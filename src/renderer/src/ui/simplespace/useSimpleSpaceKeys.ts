@@ -87,7 +87,11 @@ export function handleSpaceKey(e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey'
     const item = palettesFor(SIMPLESPACE)
       .flatMap((g) => g.items)
       .find((i) => i.id === toolId)
-    if (item) ui.setTool(item)
+    // Shift+key locks the tool, like a double-click on its button.
+    if (item) {
+      if (e.shiftKey) ui.lockTool(item)
+      else ui.setTool(item)
+    }
     return true
   }
   return false
