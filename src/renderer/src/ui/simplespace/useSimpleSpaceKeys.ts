@@ -1,8 +1,10 @@
 /**
- * Keyboard of a Simple Space, active while one is open (and no text is being typed):
- * V select, B rounded block, S square block, L line, A arrow, R reader/editor, Esc back to Select;
- * the arrows walk from block to block, Ctrl/Cmd+Enter (Enter in the reader) opens the selected block, and
- * Ctrl/Cmd+Up (Backspace or Esc in the reader) goes up a level. Alt+arrow still nudges the selection.
+ * Keyboard of a Simple Space, active while one is open (and no text is being typed). Every key sits under
+ * the LEFT hand: W/A/S/D walk from block to block, Tab opens the selected block, Shift+Tab goes up a level,
+ * Q (or Esc) selects, E rounded block, F square block, C line, X arrow, R reader/editor, Alt+W/A/S/D nudge
+ * the selection. The arrows, Ctrl/Cmd+Enter and Ctrl/Cmd+Up keep working as well. In the reader, Enter opens
+ * and Backspace or Esc goes up.
+ * Keys are read by physical position (`code`), so they hold with Alt held and with any keyboard layout.
  */
 import { useEffect } from 'react'
 import { flowTarget, parentSpaceOf, requestReveal, spaceTargetOf, type FlowDirection } from '../../diagram'
@@ -12,8 +14,11 @@ import { palettesFor, SIMPLESPACE } from '../toolbox/palettes'
 import { uiStore } from '../uiStore'
 import { goToLevel } from './useSimpleSpace'
 
-const TOOL_KEYS: Record<string, string> = { b: 'simplespace-block', s: 'simplespace-square', l: 'simplespace-connection', a: 'simplespace-arrow' }
-const ARROWS: Record<string, FlowDirection> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
+const TOOL_KEYS: Record<string, string> = { KeyE: 'simplespace-block', KeyF: 'simplespace-square', KeyC: 'simplespace-connection', KeyX: 'simplespace-arrow' }
+const ARROWS: Record<string, FlowDirection> = {
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+  KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down'
+}
 
 function typing(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
@@ -40,14 +45,15 @@ function goUp(): boolean {
 }
 
 /** Handles one key press; returns true when it was used. */
-export function handleSpaceKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>): boolean {
+export function handleSpaceKey(e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>): boolean {
   const ui = uiStore.getState()
   const mod = e.ctrlKey || e.metaKey
   const reader = ui.spaceReader
-  const dir = ARROWS[e.key]
+  const dir = ARROWS[e.code]
   const store = projectStore.getState()
   const diagram = activeDiagram(store)
-  if (dir && !e.altKey && !(mod && dir === 'up')) {
+  const letter = e.code.startsWith('Key')
+  if (dir && !e.altKey && !(mod && dir === 'up') && !(letter && mod)) {
     if (!diagram) return false
     const next = flowTarget(diagram, store.selectedViewIds[0] ?? null, dir)
     if (!next) return true
@@ -55,22 +61,23 @@ export function handleSpaceKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaK
     requestReveal(next._id)
     return true
   }
-  if (mod && dir === 'up') return goUp()
+  if (mod && dir === 'up' && !letter) return goUp()
+  if (e.key === 'Tab') return e.shiftKey ? goUp() : enterSelected()
   if (e.key === 'Enter' && (mod || reader)) return enterSelected()
   if (reader && (e.key === 'Backspace' || e.key === 'Escape')) {
     goUp()
     return true
   }
   // The reader changes nothing: Delete, Cut and Paste (global shortcuts) are swallowed.
-  if (reader && (e.key === 'Delete' || (mod && ['x', 'v'].includes(e.key.toLowerCase())))) return true
+  if (reader && (e.key === 'Delete' || (mod && ['KeyX', 'KeyV'].includes(e.code)))) return true
   if (mod || e.altKey) return false
-  const key = e.key.toLowerCase()
-  if (key === 'r') {
+  const key = e.code
+  if (key === 'KeyR') {
     ui.setSpaceReader(!reader)
     return true
   }
   if (reader) return false
-  if (e.key === 'Escape' || key === 'v') {
+  if (e.key === 'Escape' || key === 'KeyQ') {
     if (ui.tool === null && e.key === 'Escape') return false
     ui.setTool(null)
     return true

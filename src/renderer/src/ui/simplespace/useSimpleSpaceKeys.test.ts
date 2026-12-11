@@ -8,7 +8,8 @@ import { openClassDiagramProject } from '../../store/testProject'
 import { uiStore } from '../uiStore'
 import { handleSpaceKey } from './useSimpleSpaceKeys'
 
-const key = (k: string, extra: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) => handleSpaceKey({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...extra })
+// A one-letter name is a letter key, read by position (`KeyX`); anything else is both key and code.
+const key = (k: string, extra: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) => handleSpaceKey({ key: k, code: k.length === 1 ? `Key${k.toUpperCase()}` : k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...extra })
 
 function setup() {
   openClassDiagramProject()
@@ -86,31 +87,46 @@ describe('opening and leaving blocks', () => {
 describe('tools and the reader', () => {
   beforeEach(() => openClassDiagramProject())
 
-  it('letters pick the tools and V or Esc goes back to Select', () => {
+  it('left-hand letters pick the tools and Q or Esc goes back to Select', () => {
     setup()
-    key('b')
+    key('e')
     expect(uiStore.getState().tool?.kind).toBe('SimpleSpaceBlock')
-    key('s')
+    key('f')
     expect(uiStore.getState().tool?.kind).toBe('SimpleSpaceSquareBlock')
-    key('a')
+    key('x')
     expect(uiStore.getState().tool?.kind).toBe('SimpleSpaceArrow')
-    key('l')
+    key('c')
     expect(uiStore.getState().tool?.kind).toBe('SimpleSpaceConnection')
     key('Escape')
     expect(uiStore.getState().tool).toBeNull()
-    key('b')
-    key('v')
+    key('e')
+    key('q')
     expect(uiStore.getState().tool).toBeNull()
+  })
+
+  it('W/A/S/D walk between blocks, Tab opens a block and Shift+Tab goes up', () => {
+    const { store, top, block } = setup()
+    const a = block(0, 0)
+    const b = block(300, 0)
+    store.select({ views: [a._id] })
+    expect(key('d')).toBe(true)
+    expect(projectStore.getState().selectedViewIds).toEqual([b._id])
+    expect(key('a')).toBe(true)
+    expect(projectStore.getState().selectedViewIds).toEqual([a._id])
+    expect(key('Tab')).toBe(true)
+    expect(projectStore.getState().activeDiagramId).not.toBe(top._id)
+    expect(key('Tab', { shiftKey: true })).toBe(true)
+    expect(projectStore.getState().activeDiagramId).toBe(top._id)
   })
 
   it('R switches to the reader, which drops the tool and ignores the tool letters; Enter opens, Backspace goes up', () => {
     const { store, top, block } = setup()
     const a = block(0, 0)
-    key('b')
+    key('e')
     key('r')
     expect(uiStore.getState().spaceReader).toBe(true)
     expect(uiStore.getState().tool).toBeNull()
-    key('b')
+    key('e')
     expect(uiStore.getState().tool).toBeNull()
     store.select({ views: [a._id] })
     expect(key('Enter')).toBe(true)
@@ -123,7 +139,9 @@ describe('tools and the reader', () => {
 
   it('leaves Ctrl and Alt combinations alone', () => {
     setup()
-    expect(key('b', { ctrlKey: true })).toBe(false)
-    expect(key('b', { altKey: true })).toBe(false)
+    expect(key('e', { ctrlKey: true })).toBe(false)
+    expect(key('e', { altKey: true })).toBe(false)
+    expect(key('s', { metaKey: true })).toBe(false) // Cmd+S saves, it does not walk down
+    expect(key('d', { ctrlKey: true })).toBe(false)
   })
 })

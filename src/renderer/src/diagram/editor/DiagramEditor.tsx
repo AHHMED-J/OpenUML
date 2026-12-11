@@ -237,6 +237,8 @@ function edgeMidBox(points: readonly Point[]): Rect {
   return { left: a.x - 60, top: a.y - 10, width: 120, height: 20 }
 }
 
+const NUDGE_CODES: Record<string, [number, number]> = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }
+
 export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const { diagramId, tool, onToolUsed, onToolExit, zoom: targetZoom, onZoomChange, showGrid, snapToGrid, onNotify, defaultFontSize } = props
   const baseGrid = sanitizeGridSize(props.gridSize ?? GRID.size)
@@ -1392,6 +1394,14 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       } else if (key === 'v') {
         void pasteClipboard()
       } else return
+      e.preventDefault()
+      return
+    }
+    // Simple Space: Alt+W/A/S/D nudge too, so the whole keyboard stays under the left hand.
+    const wasd = e.altKey && !e.ctrlKey && !e.metaKey && hooksFor(en.diagram)?.arrowsNavigate ? NUDGE_CODES[e.code] : undefined
+    if (wasd && selIds.length > 0) {
+      const step = e.shiftKey ? live.current.grid : 1
+      moveSelection(en, selIds, wasd[0] * step, wasd[1] * step, undefined, l)
       e.preventDefault()
       return
     }

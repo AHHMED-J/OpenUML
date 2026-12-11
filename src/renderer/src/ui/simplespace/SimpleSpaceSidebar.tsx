@@ -92,14 +92,15 @@ function Tools(): React.JSX.Element {
   )
 }
 
+// Every key is under the left hand.
 const SHORTCUTS: ReadonlyArray<[string, string]> = [
-  ['V', 'Select'],
-  ['B / S', 'Rounded / square block'],
-  ['L / A', 'Line / arrow'],
-  ['Arrows', 'Go to the next block'],
-  ['Ctrl+Enter', 'Open the block'],
-  ['Ctrl+Up', 'Up one level'],
-  ['Alt+arrows', 'Nudge the selection'],
+  ['W A S D', 'Go to the next block'],
+  ['Tab', 'Open the block'],
+  ['Shift+Tab', 'Up one level'],
+  ['Q', 'Select'],
+  ['E / F', 'Rounded / square block'],
+  ['C / X', 'Line / arrow'],
+  ['Alt+W A S D', 'Nudge the selection'],
   ['R', 'Reader view']
 ]
 
