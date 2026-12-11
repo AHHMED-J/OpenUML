@@ -35,7 +35,8 @@ const ANCHOR = { left: 'start', center: 'middle', right: 'end' } as const
 
 /** One line of text, vertically centered in its box. */
 export function SvgText({ line, color }: { line: TextLine; color: string }): React.JSX.Element | null {
-  if (!line.text) return null
+  // An empty line of a text that is edited in place is still drawn (as an empty text): the caret is placed on it.
+  if (!line.text && !line.source) return null
   const x = line.align === 'left' ? line.box.left : line.align === 'right' ? line.box.left + line.box.width : line.box.left + line.box.width / 2
   return (
     <text

@@ -1,94 +1,142 @@
 /**
- * Where the caret and the selection of an in-place text edit are drawn. They are read from the text the
- * diagram draws (each line is a <text> with its offset in the field), not from the editing field, so the
- * caret sits on the drawn letters whatever the field's own font metrics are. Coordinates are client pixels.
+ * Where the caret and the selection of an in-place text edit are drawn. They come from the text the diagram
+ * draws (each line is a <text> with the offset of its first character in the field), not from the editing
+ * field, so they sit on the drawn letters whatever the field's own metrics are.
+ *
+ * The geometry is computed from plain rectangles (`inPlaceGeometry`); `drawnRowsOf` only reads them from the
+ * page. Every rectangle is in client pixels until the last step, which moves the result to the container's
+ * coordinates once.
  */
 
-export interface ScreenRect {
+export interface Box {
   readonly left: number
   readonly top: number
   readonly width: number
   readonly height: number
 }
 
-export interface InPlaceGeometry {
-  /** The caret: a line `height` tall, at the offset; null when the text has no drawn line to measure. */
-  readonly caret: ScreenRect | null
-  /** One rectangle per drawn line the selection covers. */
-  readonly selections: readonly ScreenRect[]
-}
-
-interface DrawnRow {
-  readonly element: SVGTextContentElement
+/** One drawn line of a field. `chars` are the boxes of its characters; an empty line has `point` instead. */
+export interface DrawnRow {
   readonly start: number
   readonly length: number
+  readonly chars: readonly Box[]
+  /** Where an empty line is: centred on its baseline, as tall as the font. */
+  readonly point: Box
 }
 
-/** The drawn rows of a field, in order, found in the view's group. */
-function rowsOf(viewId: string, field: string): DrawnRow[] {
-  const group = document.querySelector(`g[data-view-id="${CSS.escape(viewId)}"]`)
-  if (!group) return []
-  const rows: DrawnRow[] = []
-  for (const el of group.querySelectorAll<SVGTextContentElement>(`text[data-text-field="${field}"]`)) {
-    const start = Number(el.getAttribute('data-text-start'))
-    const length = el.textContent?.length ?? 0
-    if (length > 0 && Number.isFinite(start)) rows.push({ element: el, start, length })
+export interface GeometryInput {
+  readonly rows: readonly DrawnRow[]
+  readonly selectionStart: number
+  readonly selectionEnd: number
+  /** The editing field's box, used when the field draws no line at all (nothing to measure). */
+  readonly fallback: Box
+  /** The height of one line of the field (its font size, scaled). */
+  readonly lineHeight: number
+  /** The container's origin in client pixels: the result is relative to it. */
+  readonly origin: { readonly left: number; readonly top: number }
+}
+
+export interface InPlaceGeometry {
+  /** The caret: `height` tall, at the offset; null only when there is no room to put it. */
+  readonly caret: Box
+  /** One rectangle per drawn line the selection covers. */
+  readonly selections: readonly Box[]
+}
+
+/** The caret when the field draws nothing: centred in the field, one line tall (the text is centred). */
+export function fallbackCaret(fallback: Box, lineHeight: number): Box {
+  const top = fallback.top + Math.max(0, (fallback.height - lineHeight) / 2)
+  return { left: fallback.left + fallback.width / 2, top, width: 0, height: lineHeight }
+}
+
+/** The line that holds the caret at `offset`: the last line that starts at or before it. */
+function rowAt(rows: readonly DrawnRow[], offset: number): DrawnRow | undefined {
+  let found: DrawnRow | undefined
+  for (const row of rows) if (row.start <= offset) found = row
+  return found
+}
+
+function caretIn(row: DrawnRow, offset: number, lineHeight: number): Box {
+  if (row.length === 0) return { left: row.point.left, top: row.point.top, width: 0, height: row.point.height }
+  const local = Math.min(Math.max(0, offset - row.start), row.length)
+  if (local >= row.length) {
+    // After the last character of the line: the right edge of that character.
+    const last = row.chars[row.length - 1] ?? row.point
+    return { left: last.left + last.width, top: last.top, width: 0, height: last.height || lineHeight }
   }
-  return rows
+  const at = row.chars[local] ?? row.point
+  return { left: at.left, top: at.top, width: 0, height: at.height || lineHeight }
 }
 
-/** A character's box in client pixels. */
-function charBox(row: DrawnRow, index: number): ScreenRect | null {
-  const extent = row.element.getExtentOfChar(index)
-  const matrix = row.element.getScreenCTM()
-  if (!matrix) return null
-  const a = new DOMPoint(extent.x, extent.y).matrixTransform(matrix)
-  const b = new DOMPoint(extent.x + extent.width, extent.y + extent.height).matrixTransform(matrix)
-  return { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }
-}
-
-/** The caret before the character at `offset` of the field (or after the last one at the end of the text). */
-function caretOf(rows: readonly DrawnRow[], offset: number): ScreenRect | null {
-  const row = rows.find((r) => offset < r.start + r.length) ?? rows.at(-1)
-  if (!row) return null
-  if (offset >= row.start + row.length) {
-    // After the last character of the row: the right edge of its last character.
-    const last = charBox(row, row.length - 1)
-    return last && { left: last.left + last.width, top: last.top, width: 0, height: last.height }
-  }
-  const at = charBox(row, Math.max(0, offset - row.start))
-  return at && { left: at.left, top: at.top, width: 0, height: at.height }
-}
-
-/** The selection's rectangles: one per drawn line that it covers. */
-function selectionOf(rows: readonly DrawnRow[], from: number, to: number): ScreenRect[] {
-  const out: ScreenRect[] = []
+/** The selection's rectangles: one per drawn line that it covers, an empty line inside it included. */
+function selectionIn(rows: readonly DrawnRow[], from: number, to: number, lineHeight: number): Box[] {
+  const out: Box[] = []
   for (const row of rows) {
+    if (row.length === 0) {
+      // An empty line inside the selection (a line break in it): a narrow bar where its line is.
+      if (from <= row.start && row.start < to) out.push({ left: row.point.left, top: row.point.top, width: row.point.height * 0.4, height: row.point.height })
+      continue
+    }
     const a = Math.max(from, row.start)
     const b = Math.min(to, row.start + row.length)
     if (a >= b) continue
-    const first = charBox(row, a - row.start)
-    const lastChar = charBox(row, b - row.start - 1)
-    if (!first || !lastChar) continue
-    out.push({ left: first.left, top: first.top, width: lastChar.left + lastChar.width - first.left, height: first.height })
+    const first = row.chars[a - row.start] ?? row.point
+    const last = row.chars[b - row.start - 1] ?? row.point
+    out.push({ left: first.left, top: first.top, width: last.left + last.width - first.left, height: first.height || lineHeight })
   }
   return out
 }
 
-/**
- * The caret and selection of a field edited in place, read from its drawn lines. `fallback` is used when the
- * field has no drawn line yet (an empty field): the caret then sits in the given box.
- */
-export function inPlaceGeometry(viewId: string, field: 'name' | 'body', selectionStart: number, selectionEnd: number, fallback: ScreenRect): InPlaceGeometry {
-  const rows = rowsOf(viewId, field)
+export function inPlaceGeometry(input: GeometryInput): InPlaceGeometry {
+  const { origin } = input
+  const shift = (b: Box): Box => ({ left: b.left - origin.left, top: b.top - origin.top, width: b.width, height: b.height })
+  const rows = [...input.rows].sort((a, b) => a.start - b.start)
+  const from = Math.min(input.selectionStart, input.selectionEnd)
+  const to = Math.max(input.selectionStart, input.selectionEnd)
   if (rows.length === 0) {
-    const x = fallback.left + fallback.width / 2
-    return { caret: { left: x, top: fallback.top, width: 0, height: fallback.height }, selections: [] }
+    return { caret: shift(fallbackCaret(input.fallback, input.lineHeight)), selections: [] }
   }
-  const from = Math.min(selectionStart, selectionEnd)
-  const to = Math.max(selectionStart, selectionEnd)
+  const row = rowAt(rows, input.selectionEnd) ?? rows[0]!
   return {
-    caret: caretOf(rows, selectionEnd),
-    selections: from < to ? selectionOf(rows, from, to) : []
+    caret: shift(caretIn(row, input.selectionEnd, input.lineHeight)),
+    selections: from < to ? selectionIn(rows, from, to, input.lineHeight).map(shift) : []
   }
+}
+
+/** The drawn lines of a field of a view, read from the page (client pixels). */
+export function drawnRowsOf(viewId: string, field: 'name' | 'body'): DrawnRow[] {
+  const group = document.querySelector(`g[data-view-id="${CSS.escape(viewId)}"]`)
+  if (!group) return []
+  const rows: DrawnRow[] = []
+  for (const el of group.querySelectorAll<SVGTextContentElement>(`text[data-text-field="${field}"]`)) {
+    const matrix = el.getScreenCTM()
+    if (!matrix) continue
+    const start = Number(el.getAttribute('data-text-start'))
+    if (!Number.isFinite(start)) continue
+    const size = (Number(el.getAttribute('font-size')) || 16) * Math.abs(matrix.a)
+    const anchor = new DOMPoint(Number(el.getAttribute('x')), Number(el.getAttribute('y'))).matrixTransform(matrix)
+    const text = el.textContent ?? ''
+    rows.push({
+      start,
+      length: text.length,
+      chars: text.length > 0 ? charBoxesOf(el, text.length, matrix) : [],
+      point: { left: anchor.x, top: anchor.y - size / 2, width: 0, height: size }
+    })
+  }
+  return rows
+}
+
+function charBoxesOf(el: SVGTextContentElement, count: number, matrix: DOMMatrix): Box[] {
+  const boxes: Box[] = []
+  try {
+    for (let i = 0; i < count; i++) {
+      const e = el.getExtentOfChar(i)
+      const a = new DOMPoint(e.x, e.y).matrixTransform(matrix)
+      const b = new DOMPoint(e.x + e.width, e.y + e.height).matrixTransform(matrix)
+      boxes.push({ left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) })
+    }
+  } catch {
+    return []
+  }
+  return boxes
 }

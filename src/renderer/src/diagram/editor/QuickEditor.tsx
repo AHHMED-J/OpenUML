@@ -9,7 +9,7 @@ import { cssFontFamily, isBold, isItalic, type Font, type Rect } from '../core'
 import type { EditTarget } from '../layout/types'
 import { useCanvasPalette } from '../render/canvasContext'
 import { quickEditSyntaxHint } from './quickEditApply'
-import { inPlaceGeometry, type InPlaceGeometry } from './inPlaceCaret'
+import { drawnRowsOf, inPlaceGeometry, type Box, type InPlaceGeometry } from './inPlaceCaret'
 import { SIMPLESPACE_TITLE_SYNTAX } from '../simplespace/quickEdit'
 import { QUICK_EDIT_HINTS } from './quickEditSyntax'
 
@@ -96,6 +96,8 @@ export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: Q
     } else if (e.key === 'Enter' && mod) {
       e.preventDefault()
       finish(e.shiftKey ? 'add-operation' : 'add-item')
+    } else if (e.key === 'Enter' && state.inPlace && state.multiline) {
+      // A paragraph edited in place: Enter and Shift+Enter are a line break. Only Escape or a click outside closes it.
     } else if (e.key === 'Enter' && !(state.multiline && e.shiftKey)) {
       e.preventDefault()
       finish(state.enterNext ? 'next' : 'commit')
@@ -117,7 +119,7 @@ export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: Q
   // A field that takes highlights is drawn by the layout while it is edited (its text and highlights live there), so the
   // field itself only shows the caret and the selection: they stay in step with what is drawn, and nothing is covered.
   const drawnByLayout = inPlace !== undefined && Object.keys(markAttributes(state.target)).length > 0
-  const geometry = useInPlaceGeometry(state.viewId, state.target, drawnByLayout, ref, state.box, zoom)
+  const geometry = useInPlaceGeometry(state.viewId, state.target, drawnByLayout, ref, (state.lineHeight ?? font.size) * zoom, state.box, zoom)
   const lineHeight = font.size * zoom
   const style: React.CSSProperties = {
     position: 'absolute',
@@ -172,13 +174,13 @@ export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: Q
       {geometry.selections.map((r, i) => (
         <div key={i} className="ou-quick-selection" style={{ position: 'absolute', left: r.left, top: r.top, width: r.width, height: r.height, zIndex: 11 }} />
       ))}
-      {geometry.caret ? <div className="ou-quick-caret" style={{ position: 'absolute', left: geometry.caret.left, top: geometry.caret.top, height: geometry.caret.height, zIndex: 12, background: inPlace?.color }} /> : null}
+      <div className="ou-quick-caret" style={{ position: 'absolute', left: geometry.caret.left, top: geometry.caret.top, height: geometry.caret.height, zIndex: 12, background: inPlace?.color }} />
     </>
   )
 }
 
 /**
- * The caret and selection of a field edited in place, in the field's container's coordinates. They are read from the
+ * The caret and selection of a field edited in place, in the container's coordinates. They are read from the
  * drawn text on every frame while the field is open, so they follow each typed key and each layout change.
  */
 function useInPlaceGeometry(
@@ -186,6 +188,7 @@ function useInPlaceGeometry(
   target: EditTarget,
   enabled: boolean,
   ref: React.RefObject<HTMLInputElement & HTMLTextAreaElement | null>,
+  lineHeight: number,
   box: Rect,
   zoom: number
 ): InPlaceGeometry | null {
@@ -196,39 +199,33 @@ function useInPlaceGeometry(
     let frame = 0
     const tick = (): void => {
       const el = ref.current
-      if (el) {
-        const container = el.offsetParent instanceof HTMLElement ? el.offsetParent : el.parentElement
-        if (container) {
-          const base = container.getBoundingClientRect()
-          const origin = (r: { left: number; top: number; width: number; height: number }) => ({
-            left: r.left - base.left - container.clientLeft + container.scrollLeft,
-            top: r.top - base.top - container.clientTop + container.scrollTop,
-            width: r.width,
-            height: r.height
-          })
-          const own = origin(el.getBoundingClientRect())
-          const next = inPlaceGeometry(viewId, field, el.selectionStart ?? 0, el.selectionEnd ?? 0, own)
-          const local: InPlaceGeometry = {
-            caret: next.caret ? origin(next.caret) : null,
-            selections: next.selections.map(origin)
-          }
-          setGeometry((prev) => (sameGeometry(prev, local) ? prev : local))
-        }
+      const container = el?.offsetParent instanceof HTMLElement ? el.offsetParent : el?.parentElement
+      if (el && container) {
+        const base = container.getBoundingClientRect()
+        const r = el.getBoundingClientRect()
+        const next = inPlaceGeometry({
+          rows: drawnRowsOf(viewId, field),
+          selectionStart: el.selectionStart ?? 0,
+          selectionEnd: el.selectionEnd ?? 0,
+          fallback: { left: r.left, top: r.top, width: r.width, height: r.height },
+          lineHeight,
+          origin: { left: base.left + container.clientLeft - container.scrollLeft, top: base.top + container.clientTop - container.scrollTop }
+        })
+        setGeometry((prev) => (sameGeometry(prev, next) ? prev : next))
       }
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [enabled, field, viewId, ref, box, zoom])
+  }, [enabled, field, viewId, ref, lineHeight, box, zoom])
   return enabled ? geometry : null
 }
 
 function sameGeometry(a: InPlaceGeometry | null, b: InPlaceGeometry): boolean {
   if (!a) return false
-  const same = (x: { left: number; top: number; width: number; height: number }, y: { left: number; top: number; width: number; height: number }) =>
+  const same = (x: Box, y: Box) =>
     Math.abs(x.left - y.left) < 0.05 && Math.abs(x.top - y.top) < 0.05 && Math.abs(x.width - y.width) < 0.05 && Math.abs(x.height - y.height) < 0.05
-  if ((a.caret === null) !== (b.caret === null)) return false
-  if (a.caret && b.caret && !same(a.caret, b.caret)) return false
+  if (!same(a.caret, b.caret)) return false
   if (a.selections.length !== b.selections.length) return false
   return a.selections.every((r, i) => same(r, b.selections[i]!))
 }
