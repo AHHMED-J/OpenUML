@@ -2591,12 +2591,31 @@ button.space-crumb:hover {
 .space-crumb {
   white-space: nowrap;
 }
-.space-crumbs > ol,
 .space-controls {
   flex-shrink: 0;
 }
+/* The bar never pushes its right end out of the window: the levels and the text options scroll inside their own space,
+   and the controls (Editor, Undo, Highlight, zoom) stay in place. In a narrow bar the Editor and Highlight labels go, the
+   buttons keep their icons and tips. */
+.space-crumbs {
+  container-type: inline-size;
+}
+.space-crumbs > ol {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
 .space-options {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+@container (max-width: 1100px) {
+  .space-mode > span,
+  .space-marker > span {
+    display: none;
+  }
 }
 .space-options .prop-grid > .prop-row:has(select) select {
   width: auto;
