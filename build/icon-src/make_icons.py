@@ -12,6 +12,8 @@ a freshly drawn rounded square, so every size gets crisp edges and the platform'
 - 48 px and below: a closer crop on the head, which stays legible where the full drawing is noise
 - .mdj documents: a page with a folded corner and the head (build/document.icns, document.ico)
 """
+from __future__ import annotations
+
 from pathlib import Path
 
 import numpy as np
@@ -166,5 +168,108 @@ def main() -> None:
     print('icons written to', BUILD, 'and', RESOURCES)
 
 
+def head_picture(size: int, layers) -> Image.Image:
+    """The panther head alone on a transparent background (no cream square), `size` px square.
+
+    The ink and the light highlights are composited on transparent pixels, so the cream paper of the
+    source is left out entirely: no white halo, and the edges are the anti-aliased edges of the ink.
+    """
+    ink, light = layers
+    # The silhouette of the animal: the ink, closed so that the eyes and the light marks count as inside. A closing
+    # (dilate, then erode) only fills gaps narrower than the filter, so it does not grow the outline outward.
+    solid = ink.getchannel('A').point(lambda v: 255 if v > 64 else 0).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(7))
+    # Light marks (eyes, whiskers) only inside the silhouette: outside it they would be a white halo.
+    highlight = Image.new('RGBA', ink.size, LIGHT + (0,))
+    highlight.putalpha(ImageChops.multiply(light.getchannel('A'), solid))
+    head = Image.new('RGBA', ink.size, (0, 0, 0, 0))
+    head.alpha_composite(ink)
+    head.alpha_composite(highlight)
+    head = head.crop(HEAD_CROP).resize((size, size), Image.LANCZOS)
+    alpha = np.asarray(head.getchannel('A')).astype(np.float32) / 255 * crop_fade(size, size)
+    head.putalpha(Image.fromarray((alpha * 255).round().astype(np.uint8)))
+    return head
+
+
+def simplespace_document_icon(size: int, layers, variant: str) -> Image.Image:
+    """The .ssp document icon. `page`: a sheet with a folded corner (cool grey, to tell it from .mdj's cream
+    sheet) and the head centered on it. `head`: the head alone, large, on no sheet."""
+    if variant == 'head':
+        return head_picture(size, layers).resize((size, size), Image.LANCZOS)
+    big = size * SS
+    page = Image.new('RGBA', (big, big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(page)
+    l, t, r, b = big * 0.19, big * 0.08, big * 0.81, big * 0.92
+    fold = (r - l) * 0.28
+    outline = (96, 110, 128, 255)
+    d.polygon([(l, t), (r - fold, t), (r, t + fold), (r, b), (l, b)], fill=(236, 241, 247, 255), outline=outline, width=max(SS, big // 128))
+    d.polygon([(r - fold, t), (r - fold, t + fold), (r, t + fold)], fill=(196, 208, 222, 255), outline=outline, width=max(SS, big // 128))
+    page = page.resize((size, size), Image.LANCZOS)
+    # Larger than the .mdj head: at 16 and 32 px the head is what tells the two files apart.
+    head = round(size * 0.56)
+    place(page, layers, ((size - head) // 2, round(size * 0.36), head, head), HEAD_CROP)
+    return page
+
+
+def write_icns(path: Path, images: dict[int, Image.Image]) -> None:
+    """An .icns with every size Finder uses (16 to 512, and their @2x). Built with iconutil on macOS, so no size is
+    missing; elsewhere Pillow's own writer is used (it leaves out the 16 px and 32 px entries)."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    if shutil.which('iconutil') is None:
+        images[1024].save(path, append_images=[images[s] for s in (16, 32, 64, 128, 256, 512)])
+        return
+    names = {16: ['icon_16x16.png'], 32: ['icon_16x16@2x.png', 'icon_32x32.png'], 64: ['icon_32x32@2x.png'], 128: ['icon_128x128.png'],
+             256: ['icon_128x128@2x.png', 'icon_256x256.png'], 512: ['icon_256x256@2x.png', 'icon_512x512.png'], 1024: ['icon_512x512@2x.png']}
+    with tempfile.TemporaryDirectory() as tmp:
+        iconset = Path(tmp) / 'icon.iconset'
+        iconset.mkdir()
+        for size, files in names.items():
+            for file in files:
+                images[size].save(iconset / file)
+        subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(path)], check=True)
+
+
+def simplespace_main(work: Path | None) -> None:
+    """Writes build/simplespace-document.icns and .ico (page variant), and the head PNG sample.
+
+    `work` (optional) receives the intermediates: both variants and a contact sheet at 16, 32 and 256 px.
+    """
+    layers = drawing_layers()
+    head = head_picture(1024, layers)
+    if work is not None:
+        work.mkdir(parents=True, exist_ok=True)
+        head.save(work / 'panther-head-1024.png')
+    variants = {v: {s: simplespace_document_icon(s, layers, v) for s in (16, 32, 48, 64, 128, 256, 512, 1024)} for v in ('page', 'head')}
+    chosen = variants[CHOSEN]
+    write_icns(BUILD / 'simplespace-document.icns', chosen)
+    save_ico(BUILD / 'simplespace-document.ico', {s: chosen[s] for s in (16, 32, 48, 64, 128, 256)})
+    if work is not None:
+        sheet = Image.new('RGBA', (900, 300), (255, 255, 255, 255))
+        x = 20
+        for v in ('page', 'head'):
+            for s in (16, 32, 256):
+                sheet.alpha_composite(variants[v][s], (x, 20 if v == 'page' else 160))
+                x += s + 24
+            x = 20 if x > 1000 else x
+        sheet.save(work / 'variants-contact-sheet.png')
+        for v in ('page', 'head'):
+            variants[v][256].save(work / f'document-{v}-256.png')
+            variants[v][32].save(work / f'document-{v}-32.png')
+            variants[v][16].save(work / f'document-{v}-16.png')
+    print('simplespace icons written to', BUILD)
+
+
+CHOSEN = 'page'  # set after comparing the two variants at 16 and 32 px
+
+
 if __name__ == '__main__':
-    main()
+    import sys
+
+    if '--simplespace' in sys.argv:
+        idx = sys.argv.index('--simplespace')
+        work = Path(sys.argv[idx + 1]) if len(sys.argv) > idx + 1 else None
+        simplespace_main(work)
+    else:
+        main()
