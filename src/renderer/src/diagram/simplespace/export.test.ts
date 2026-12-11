@@ -6,6 +6,7 @@ import { FixedWidthTextMeasurer } from '../core'
 import { renderDiagramSvg } from '../../export/svg'
 import { ensureNotations } from '../notations'
 import './index'
+import { serializeMarks } from './marks'
 
 const PNG_1PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 
@@ -29,4 +30,22 @@ it('the SVG export of a space keeps its picture, its note and its branch', () =>
   expect(svg).toContain('#fff3a0')
   expect(svg).toContain('Hola')
   expect(svg).toContain('Nota')
+})
+
+it('a highlighted range is drawn in the SVG export, behind the text', () => {
+  ensureNotations()
+  const repository = new Repository(createDefaultProject())
+  const engine = new ModelEngine(repository)
+  const project = repository.project as Elem
+  const diagram = createDiagram(engine, 'SimpleSpaceDiagram', project).diagram as Diagram
+  const block = createNode(engine, { kind: 'SimpleSpaceBlock', diagram, left: 0, top: 0, width: 240, height: 120 }).view as View
+  engine.transact('mark', (b) => {
+    b.set(block.model as Elem, 'name', 'Hola mundo')
+    b.set(block.model as Elem, 'marks', serializeMarks([{ field: 'name', start: 0, end: 4, color: '#8fd3ff' }]))
+  })
+  const { svg } = renderDiagramSvg(diagram, repository, new FixedWidthTextMeasurer())
+  expect(svg).toContain('fill="#8fd3ff"')
+  // Without the mark the same block has no highlight.
+  engine.transact('unmark', (b) => b.set(block.model as Elem, 'marks', ''))
+  expect(renderDiagramSvg(diagram, repository, new FixedWidthTextMeasurer()).svg).not.toContain('fill="#8fd3ff"')
 })

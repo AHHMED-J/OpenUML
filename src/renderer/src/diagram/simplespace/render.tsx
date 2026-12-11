@@ -24,6 +24,7 @@ export function BlockNode({ layout }: { layout: NodeLayout<BlockData> }): React.
       <g>
         <path d={outline} fill={style.fillColor} stroke={style.lineColor} strokeWidth={1.5 * data.scale} strokeLinejoin="round" />
         <path d={fold} fill="rgba(0,0,0,0.12)" stroke={style.lineColor} strokeWidth={1 * data.scale} strokeLinejoin="round" />
+        <Highlights items={data.highlights} />
         <SvgLines lines={data.lines} color={style.fontColor} />
       </g>
     )
@@ -32,6 +33,7 @@ export function BlockNode({ layout }: { layout: NodeLayout<BlockData> }): React.
     <g>
       <path d={roundedRectPath(box, data.square ? 0 : RADIUS * data.scale)} fill={style.fillColor} stroke={style.lineColor} strokeWidth={1.5 * data.scale} />
       {data.image ? <image href={data.image.href} x={data.image.box.left} y={data.image.box.top} width={data.image.box.width} height={data.image.box.height} preserveAspectRatio="xMidYMid meet" /> : null}
+      <Highlights items={data.highlights} />
       <SvgLines lines={data.lines} color={style.fontColor} />
       {data.inside > 0 ? (
         <text x={box.left + box.width - 8 * data.scale} y={box.top + box.height - 7 * data.scale} textAnchor="end" fontSize={11 * data.scale} fill={style.fontColor} opacity={0.6}>
@@ -62,6 +64,18 @@ export function ConnectionLine({ layout }: EdgeRendererProps<{ scale: number }>)
       <path d={edgePath(points, layout.lineStyle)} fill="none" stroke={style.lineColor} strokeWidth={k} />
       {marks(first, ends.tail)}
       {marks(last, ends.head)}
+    </g>
+  )
+}
+
+/** Highlighter boxes drawn behind a block's text. */
+function Highlights({ items }: { readonly items?: BlockData['highlights'] }): React.JSX.Element | null {
+  if (!items || items.length === 0) return null
+  return (
+    <g>
+      {items.map((h, i) => (
+        <rect key={i} x={h.rect.left} y={h.rect.top} width={h.rect.width} height={h.rect.height} fill={h.color} opacity={0.6} />
+      ))}
     </g>
   )
 }

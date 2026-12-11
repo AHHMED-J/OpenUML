@@ -2654,3 +2654,26 @@ button.space-crumb:hover {
   border-color: var(--accent);
   color: var(--accent-text);
 }
+
+/* Text highlighter: four colors and a clear button, in the Simple Space options bar. */
+.space-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.space-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  padding: 0;
+  cursor: pointer;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  background: transparent;
+}
+.space-mark--clear {
+  background: transparent;
+}

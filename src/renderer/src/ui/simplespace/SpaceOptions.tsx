@@ -14,6 +14,7 @@ import { ColorField } from '../properties/StyleEditor'
 import { useSelectedViews } from '../properties/useSelection'
 import { uiStore } from '../uiStore'
 import { goToLevel } from './useSimpleSpace'
+import { MARK_COLORS, parseMarks, serializeMarks, withMark, type MarkField } from '../../diagram/simplespace/marks'
 
 function run(action: () => void): void {
   try {
@@ -151,6 +152,9 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
           <Row id="space-ink" label="Text color">
             <ColorField id="space-ink" label="Text color" swatchOnly value={ink.value} mixed={ink.mixed} onCommit={(c) => run(() => setFieldsOfAll(engine(), blocks, { fontColor: c }, 'Change Text Color'))} />
           </Row>
+          <Row id="space-mark" label="Highlight">
+            <HighlightPalette />
+          </Row>
         </>
       ) : null}
       {connections.length > 0 ? (
@@ -196,5 +200,38 @@ export function SpaceOptions(): React.JSX.Element | null {
     <div className="space-options" role="toolbar" aria-label="Selection">
       <Look views={known} />
     </div>
+  )
+}
+
+/**
+ * Highlights the text selected in the block's editor (the title or the paragraph being edited). The buttons keep the
+ * focus in that editor, so its selection is still there when a color is picked; a "×" clears the highlight.
+ */
+function highlightSelection(color: string | null): void {
+  const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
+  const field = el?.getAttribute('data-mark-field') as MarkField | null | undefined
+  const id = el?.getAttribute('data-mark-element')
+  const start = el?.selectionStart
+  const end = el?.selectionEnd
+  if (!el || !field || !id || start === null || start === undefined || end === null || end === undefined || end <= start) return
+  const store = projectStore.getState()
+  const model = store.repository.get(id) as Elem | undefined
+  if (!model) return
+  store.engine.transact(color ? 'Highlight Text' : 'Clear Highlight', (b) => {
+    b.set(model, 'marks', serializeMarks(withMark(parseMarks(model['marks']), field, start, end, color)))
+  })
+}
+
+function HighlightPalette(): React.JSX.Element {
+  const keepFocus = (e: React.MouseEvent): void => e.preventDefault()
+  return (
+    <span className="space-marks">
+      {MARK_COLORS.map((c) => (
+        <button key={c} type="button" className="space-mark" aria-label={`Highlight ${c}`} data-tip="Highlight the selected text" style={{ background: c }} onMouseDown={keepFocus} onClick={() => highlightSelection(c)} />
+      ))}
+      <button type="button" className="space-mark space-mark--clear" aria-label="Remove highlight" data-tip="Remove the highlight from the selected text" onMouseDown={keepFocus} onClick={() => highlightSelection(null)}>
+        ×
+      </button>
+    </span>
   )
 }

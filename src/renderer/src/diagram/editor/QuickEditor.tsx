@@ -9,6 +9,7 @@ import { cssFontFamily, isBold, isItalic, type Font, type Rect } from '../core'
 import type { EditTarget } from '../layout/types'
 import { useCanvasPalette } from '../render/canvasContext'
 import { quickEditSyntaxHint } from './quickEditApply'
+import { SIMPLESPACE_TITLE_SYNTAX } from '../simplespace/quickEdit'
 import { QUICK_EDIT_HINTS } from './quickEditSyntax'
 
 export interface QuickEditState {
@@ -153,7 +154,18 @@ export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: Q
       onTextChange?.(e.target.value)
       setInvalid(false)
     },
-    className: inPlace ? 'ou-quick-edit ou-quick-edit--in-place' : 'ou-quick-edit'
+    className: inPlace ? 'ou-quick-edit ou-quick-edit--in-place' : 'ou-quick-edit',
+    ...markAttributes(state.target)
   }
   return state.multiline ? <textarea {...common} /> : <input type="text" {...common} />
+}
+
+/**
+ * Where a highlight lands when the text is selected in this editor: a Simple Space title ("name") or paragraph ("body").
+ * The highlight bar reads these attributes from the focused input.
+ */
+function markAttributes(target: EditTarget): Record<string, string> {
+  if (target.kind === 'field' && target.field === 'body') return { 'data-mark-field': 'body', 'data-mark-element': target.elementId }
+  if (target.kind === 'custom' && target.syntax === SIMPLESPACE_TITLE_SYNTAX) return { 'data-mark-field': 'name', 'data-mark-element': target.elementId }
+  return {}
 }

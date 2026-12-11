@@ -11,11 +11,14 @@ import { nodeLayout, styleOf } from '../layout/helpers'
 import type { EditRegion, LayoutContext, NodeLayout, TextLine } from '../layout/types'
 import { liveTextOf, frozenTextSize } from '../editor/liveText'
 import { fitText } from './fit'
+import { marksOf, parseMarks } from './marks'
 import { imageOf } from './image'
 import { SIMPLESPACE_TITLE_SYNTAX } from './quickEdit'
 
 export interface BlockData {
   readonly lines: readonly TextLine[]
+  /** Highlighted parts of the text: a colored box behind each highlighted run. */
+  readonly highlights?: ReadonlyArray<{ readonly rect: Rect; readonly color: string }>
   readonly square: boolean
   /** A note: text only, with a folded corner. */
   readonly note?: boolean
@@ -135,16 +138,34 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       const pad = textPadOf(box)
       let y = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0)
       const lines: TextLine[] = []
-      const place = (rows: readonly string[], font: typeof style.font, h: number): void => {
+      const highlights: Array<{ rect: Rect; color: string }> = []
+      const marks = parseMarks(model?.['marks'])
+      const place = (rows: readonly string[], font: typeof style.font, h: number, field: 'name' | 'body'): void => {
+        // Each row is a run of the field's text: its offset is found in order, so a highlight lands on the right characters.
+        const source = field === 'name' ? title : body
+        const rowWidth = Math.max(0, box.width - pad * 2)
+        let cursor = 0
         for (const text of rows) {
-          lines.push({ text, font, align: 'center', box: { left: box.left + pad, top: y, width: Math.max(0, box.width - pad * 2), height: h } })
+          const at = source.indexOf(text, cursor)
+          const start = at >= 0 ? at : cursor
+          cursor = start + text.length
+          lines.push({ text, font, align: 'center', box: { left: box.left + pad, top: y, width: rowWidth, height: h } })
+          const x0 = box.left + pad + (rowWidth - ctx.measurer.measure(text, font).width) / 2
+          for (const m of marksOf(marks, field)) {
+            const a = Math.max(m.start, start)
+            const b = Math.min(m.end, start + text.length)
+            if (a >= b) continue
+            const left = x0 + ctx.measurer.measure(text.slice(0, a - start), font).width
+            const width = ctx.measurer.measure(text.slice(a - start, b - start), font).width
+            highlights.push({ rect: { left, top: y, width, height: h }, color: m.color })
+          }
           y += h
         }
       }
-      place(c.title, c.titleFont, c.titleHeight)
+      place(c.title, c.titleFont, c.titleHeight, 'name')
       y += c.gap
-      place(c.body, c.bodyFont, c.lineHeight)
-      return { lines, square, inside, scale: k, ...(note ? { note: true } : {}), ...(picture && s.image ? { image: { href: picture, box: s.image } } : {}) }
+      place(c.body, c.bodyFont, c.lineHeight, 'body')
+      return { lines, square, inside, scale: k, ...(note ? { note: true } : {}), ...(highlights.length > 0 ? { highlights } : {}), ...(picture && s.image ? { image: { href: picture, box: s.image } } : {}) }
     },
     regions: (box): EditRegion[] => {
       if (!model) return []
