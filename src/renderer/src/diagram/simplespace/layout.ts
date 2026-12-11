@@ -5,7 +5,7 @@
  * Rounded or square corners (`square`). Text is edited in place.
  */
 import type { NodeView } from '../../model'
-import type { Rect } from '../core'
+import type { Rect, TextMeasurer } from '../core'
 import { DEFAULT_FONT, withFontStyle } from '../core'
 import { nodeLayout, styleOf } from '../layout/helpers'
 import type { EditRegion, LayoutContext, NodeLayout, TextLine } from '../layout/types'
@@ -36,6 +36,36 @@ export interface BlockData {
 export function scaleOf(view: { readonly [key: string]: unknown }): number {
   const k = view['scale']
   return typeof k === 'number' && k > 0 && Number.isFinite(k) ? k : 1
+}
+
+/**
+ * The text size of a block in its own units (the size it shows at the zoom it was made at): a block made zoomed out
+ * stores a larger size for the same look, so the stored size is divided by the block's scale.
+ */
+export function blockTextSize(view: { readonly [key: string]: unknown }): number {
+  const size = (view['font'] as { size?: unknown } | undefined)?.size
+  return typeof size === 'number' && size > 0 ? size / scaleOf(view) : DEFAULT_FONT.size
+}
+
+/** A size in the block's units, as it is stored on the block (see `blockTextSize`). */
+export function storedTextSize(view: { readonly [key: string]: unknown }, size: number): number {
+  return Math.round(size * scaleOf(view) * 100) / 100
+}
+
+/**
+ * Whether the block's text size is the automatic one (the text grows to fill the block): the default size, in the
+ * block's units. A block made at another zoom stores that size rounded, so half a point either way still counts.
+ */
+export function isAutoTextSize(view: { readonly [key: string]: unknown }): boolean {
+  const size = (view['font'] as { size?: unknown } | undefined)?.size
+  return typeof size !== 'number' || Math.abs(size - DEFAULT_FONT.size * scaleOf(view)) <= 0.5
+}
+
+/** The size the block's text is drawn at, in the block's units (with an automatic size, the size it grew to). */
+export function drawnTextSize(view: NodeView, measurer: TextMeasurer): number {
+  const lines = layoutBlock(view, { measurer } as LayoutContext).data.lines
+  const size = lines[lines.length - 1]?.font.size
+  return size === undefined ? blockTextSize(view) : Math.round((size / scaleOf(view)) * 10) / 10
 }
 
 const BASE_PAD = 12
@@ -94,8 +124,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
    */
   const textPadOf = (box: Rect): number => Math.min(TEXT_PAD_MAX * k, Math.max(TEXT_PAD_MIN * k, Math.min(box.width, box.height) * TEXT_PAD_SHARE))
   // A text size the user set is the most the text grows to; without one the text fills the block (up to a multiple of the default).
-  const ownSize = (view['font'] as { size?: unknown } | undefined)?.size
-  const maxScale = frozenSize !== undefined || (typeof ownSize === 'number' && ownSize !== DEFAULT_FONT.size) ? 1 : AUTO_TEXT_MAX_SCALE
+  const maxScale = frozenSize !== undefined || !isAutoTextSize(view) ? 1 : AUTO_TEXT_MAX_SCALE
   /** The title and paragraph inside a block's text area of `room` height: broken into lines, sized to fill it, cut if needed. */
   const content = (box: Rect, room: number) => {
     const pad = textPadOf(box)

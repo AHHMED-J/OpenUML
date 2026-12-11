@@ -881,6 +881,16 @@ export type UiIconName =
   | 'export'
   | 'reveal'
   | 'check'
+  | 'image'
+  | 'corner-round'
+  | 'corner-square'
+  | 'reset'
+  | 'fill'
+  | 'text-color'
+  | 'marker'
+  | 'enter'
+  | 'arrow-end'
+  | 'line-color'
 
 function uiGlyph(name: UiIconName): React.ReactNode {
   switch (name) {
@@ -962,6 +972,38 @@ function uiGlyph(name: UiIconName): React.ReactNode {
       return <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4.5h10V9" />
     case 'check':
       return <path d="M3.5 8.5l3 3 6-7" />
+    case 'image':
+      return (
+        <>
+          <path d="M2 3h12v10H2z" />
+          <circle cx={5.5} cy={6.2} r={1.2} />
+          <path d="M2 11.5l3.5-3.5 2.5 2.5 2-2 4 4" />
+        </>
+      )
+    case 'corner-round':
+      return <path d="M2.5 13.5V7.5a5 5 0 015-5h6" />
+    case 'corner-square':
+      return <path d="M2.5 13.5V2.5h11" />
+    case 'reset':
+      return <path d="M3 8a5 5 0 105-5H6M7.5 1L5.5 3l2 2" />
+    case 'fill':
+      return <path d="M7 2.5l5 5-4.5 4.5-5-5zM2.5 7h9.5M13 10.5s1.2 1.5 1.2 2.3a1.2 1.2 0 01-2.4 0c0-.8 1.2-2.3 1.2-2.3z" />
+    case 'text-color':
+      return <path d="M4.5 12L8 3l3.5 9M5.7 9h4.6" />
+    case 'marker':
+      // A highlighter (a wide chisel tip) over a band of ink: unlike the editor's pencil.
+      return (
+        <>
+          <path d="M9.5 1.5l4 4-5 5-4-4zM4.5 6.5L3 10l1 1 2 .5 2.5-1" />
+          <path d="M2 14.2h12" strokeWidth={2.2} />
+        </>
+      )
+    case 'enter':
+      return <path d="M9 2.5h4.5v11H9M2.5 8H10M7 5l3 3-3 3" />
+    case 'arrow-end':
+      return <path d="M2 8h11M9.5 4.5L13 8l-3.5 3.5" />
+    case 'line-color':
+      return <path d="M2.5 13.5l11-11" />
   }
 }
 

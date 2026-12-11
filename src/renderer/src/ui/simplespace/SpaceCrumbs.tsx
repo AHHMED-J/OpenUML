@@ -23,7 +23,7 @@ export function SpaceCrumbs(): React.JSX.Element | null {
       <button
         className="icon-button"
         aria-label={up ? 'Back one level' : 'Back to all diagrams'}
-        data-tip={up ? 'Back one level' : 'Back to all diagrams'}
+        data-tip={up ? 'Back one level (Shift+Tab)' : 'Back to all diagrams'}
         onClick={() => (up ? goToLevel(up.diagram) : leaveSimpleSpace())}
       >
         <UiIcon name="chevron-left" size={14} />

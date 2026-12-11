@@ -12,6 +12,7 @@ import {
   walk,
   type Diagram,
   type Elem,
+  type Font,
   type EdgeView as EdgeViewLike,
   type NodeView,
   type View
@@ -21,7 +22,7 @@ import { explorerChildren, searchTree } from '../../ui/explorer/tree'
 import { palettesFor } from '../../ui/toolbox/palettes'
 import { DEFAULT_FONT, FixedWidthTextMeasurer } from '../core'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
-import type { BlockData } from './layout'
+import { blockTextSize, drawnTextSize, isAutoTextSize, storedTextSize, type BlockData } from './layout'
 import { imageOf } from './image'
 import { borderAnchor, parseAnchor } from './connections'
 import { reconnectEnd } from '../editor/actions'
@@ -248,6 +249,32 @@ describe('pictures in blocks', () => {
     const node = computeDiagramLayout(t.diagram, t.repository, new FixedWidthTextMeasurer()).nodes.get(v._id)!
     const field = node.regions.find((r) => r.target.kind === 'field')
     expect(field?.text).toBe(body)
+  })
+
+  it('the text size is read in the block\'s units: a block made zoomed out with the default size is automatic', () => {
+    const t = setup()
+    const v = t.block(t.diagram, 0, 0) as NodeView
+    t.engine.transact('Zoomed out', (b) => b.setAll(v, { scale: 2, font: { ...(v.font as Font), size: 26 }, width: 320, height: 180 }))
+    expect(isAutoTextSize(v)).toBe(true)
+    expect(blockTextSize(v)).toBe(13)
+    t.engine.transact('Name', (b) => b.set(v.model as Elem, 'name', 'Hi'))
+    // Automatic: the short title grows past the default size to fill the block.
+    expect(drawnTextSize(v, new FixedWidthTextMeasurer())).toBeGreaterThan(13)
+    // A size set in the block's units is stored at the block's scale, and is not automatic.
+    t.engine.transact('Size', (b) => b.set(v, 'font', { ...(v.font as Font), size: storedTextSize(v, 20) }))
+    expect((v.font as Font).size).toBe(40)
+    expect(isAutoTextSize(v)).toBe(false)
+    expect(blockTextSize(v)).toBe(20)
+    expect(drawnTextSize(v, new FixedWidthTextMeasurer())).toBeLessThanOrEqual(20)
+  })
+
+  it('a block made at a zoom whose default size was rounded still has the automatic size', () => {
+    const t = setup()
+    const v = t.block(t.diagram, 0, 0) as NodeView
+    t.engine.transact('Zoomed', (b) => b.setAll(v, { scale: 2.44, font: { ...(v.font as Font), size: 32 } }))
+    expect(isAutoTextSize(v)).toBe(true)
+    t.engine.transact('Zoomed', (b) => b.set(v, 'font', { ...(v.font as Font), size: 34 }))
+    expect(isAutoTextSize(v)).toBe(false)
   })
 
   it('ignores a value that is not a picture and keeps a valid one in the file', () => {
