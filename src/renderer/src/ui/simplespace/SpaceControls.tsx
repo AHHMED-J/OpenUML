@@ -1,10 +1,13 @@
 /** Undo, redo and zoom for a Simple Space, at the right end of the level bar (the toolbar is hidden there). */
 import type React from 'react'
+import { useEffect } from 'react'
 import { useProjectStore } from '../../store'
 import { registry, runCommand } from '../app/commands'
 import { UiIcon, type UiIconName } from '../icons'
 import { Cmd } from '../menus/commandIds'
 import { uiStore, useUiStore } from '../uiStore'
+import { installHighlighterMode } from './highlightMode'
+import { MARK_COLORS } from '../../diagram/simplespace/marks'
 
 function Button({ command, icon, label }: { command: string; icon: UiIconName; label: string }): React.JSX.Element {
   return (
@@ -21,6 +24,8 @@ export function SpaceControls(): React.JSX.Element {
   const activeId = useProjectStore((s) => s.activeDiagramId)
   const percent = useUiStore((s) => percentText((activeId ? (s.zoomByDiagram[activeId] ?? 1) : 1) * 100))
   const reader = useUiStore((s) => s.spaceReader)
+  const marker = useUiStore((s) => s.markerColor)
+  useEffect(() => installHighlighterMode(), [])
   return (
     <div className="space-controls" role="toolbar" aria-label="Undo and zoom">
       <button
@@ -37,6 +42,16 @@ export function SpaceControls(): React.JSX.Element {
         <>
           <Button command={Cmd.editUndo} icon="undo" label="Undo" />
           <Button command={Cmd.editRedo} icon="redo" label="Redo" />
+          <button
+            className={`space-marker${marker ? ' on' : ''}`}
+            data-tip={marker ? 'Highlighter on: select text to highlight it. Escape or click here to stop' : 'Highlighter: select text to highlight it as you release'}
+            aria-label={marker ? 'Highlighter on, stop' : 'Highlighter'}
+            aria-pressed={marker !== null}
+            onClick={() => uiStore.getState().setMarkerColor(marker ? null : MARK_COLORS[0] ?? '#ffe066')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.5-5L16 4.5 19.5 8 9 18.5z" fill={marker ?? 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M14.5 6l3.5 3.5" stroke="currentColor" strokeWidth="1.8" /></svg>
+            <span>{marker ? 'Highlighting' : 'Highlight'}</span>
+          </button>
         </>
       )}
       <Button command={Cmd.viewZoomOut} icon="zoom-out" label="Zoom Out" />

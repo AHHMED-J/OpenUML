@@ -14,7 +14,8 @@ import { ColorField } from '../properties/StyleEditor'
 import { useSelectedViews } from '../properties/useSelection'
 import { uiStore } from '../uiStore'
 import { goToLevel } from './useSimpleSpace'
-import { MARK_COLORS, parseMarks, serializeMarks, withMark, type MarkField } from '../../diagram/simplespace/marks'
+import { MARK_COLORS } from '../../diagram/simplespace/marks'
+import { highlightSelection } from './highlightMode'
 
 function run(action: () => void): void {
   try {
@@ -207,19 +208,10 @@ export function SpaceOptions(): React.JSX.Element | null {
  * Highlights the text selected in the block's editor (the title or the paragraph being edited). The buttons keep the
  * focus in that editor, so its selection is still there when a color is picked; a "×" clears the highlight.
  */
-function highlightSelection(color: string | null): void {
-  const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
-  const field = el?.getAttribute('data-mark-field') as MarkField | null | undefined
-  const id = el?.getAttribute('data-mark-element')
-  const start = el?.selectionStart
-  const end = el?.selectionEnd
-  if (!el || !field || !id || start === null || start === undefined || end === null || end === undefined || end <= start) return
-  const store = projectStore.getState()
-  const model = store.repository.get(id) as Elem | undefined
-  if (!model) return
-  store.engine.transact(color ? 'Highlight Text' : 'Clear Highlight', (b) => {
-    b.set(model, 'marks', serializeMarks(withMark(parseMarks(model['marks']), field, start, end, color)))
-  })
+/** A swatch applies its color to the selection; while the highlighter mode is on, it also becomes the marker's color. */
+function pickHighlight(color: string): void {
+  if (uiStore.getState().markerColor) uiStore.getState().setMarkerColor(color)
+  highlightSelection(color)
 }
 
 function HighlightPalette(): React.JSX.Element {
@@ -227,7 +219,7 @@ function HighlightPalette(): React.JSX.Element {
   return (
     <span className="space-marks">
       {MARK_COLORS.map((c) => (
-        <button key={c} type="button" className="space-mark" aria-label={`Highlight ${c}`} data-tip="Highlight the selected text" style={{ background: c }} onMouseDown={keepFocus} onClick={() => highlightSelection(c)} />
+        <button key={c} type="button" className="space-mark" aria-label={`Highlight ${c}`} data-tip="Highlight the selected text" style={{ background: c }} onMouseDown={keepFocus} onClick={() => pickHighlight(c)} />
       ))}
       <button type="button" className="space-mark space-mark--clear" aria-label="Remove highlight" data-tip="Remove the highlight from the selected text" onMouseDown={keepFocus} onClick={() => highlightSelection(null)}>
         ×

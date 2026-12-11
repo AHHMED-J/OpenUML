@@ -2677,3 +2677,23 @@ button.space-crumb:hover {
 .space-mark--clear {
   background: transparent;
 }
+
+/* Highlighter mode: the cursor is a marker in the chosen color over the editable text. */
+.marker-mode [data-mark-field] {
+  cursor: var(--marker-cursor, text);
+}
+.space-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 6px;
+  color: inherit;
+  cursor: pointer;
+}
+.space-marker.on {
+  background: var(--accent, #4f99ff);
+  color: #fff;
+}

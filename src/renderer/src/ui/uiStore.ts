@@ -207,6 +207,8 @@ export interface UiState {
   readonly toolLocked: boolean
   /** Simple Space reader view: the space can be read and walked through, not edited. */
   readonly spaceReader: boolean
+  /** Highlighter mode of a Simple Space: the color that selected text takes on release, or null (off). */
+  readonly markerColor: string | null
   readonly zoomByDiagram: Readonly<Record<string, number>>
   readonly panels: Readonly<Record<PanelId, PanelState>>
   /** Which dock area holds which panels, their height weights and collapsed/visible flags. */
@@ -248,6 +250,7 @@ export interface UiState {
   setTool(tool: PaletteTool | null): void
   /** Switches a Simple Space between the editor and the reader (the reader has no tools). */
   setSpaceReader(reader: boolean): void
+  setMarkerColor(color: string | null): void
   /** Called by the diagram editor after a creation: reverts to Select unless locked. */
   toolUsed(): void
   zoomOf(diagramId: string | null): number
@@ -414,6 +417,7 @@ export function createUiStore() {
       tool: null,
       toolLocked: false,
       spaceReader: false,
+      markerColor: null,
       zoomByDiagram: {},
       panels: sanitizePanels(layout.panels),
       dock: loadDock(layout),
@@ -451,7 +455,10 @@ export function createUiStore() {
         set({ tool, toolLocked: false })
       },
       setSpaceReader(reader) {
-        set(reader ? { spaceReader: true, tool: null, toolLocked: false } : { spaceReader: false })
+        set(reader ? { spaceReader: true, tool: null, toolLocked: false, markerColor: null } : { spaceReader: false })
+      },
+      setMarkerColor(color) {
+        set({ markerColor: color })
       },
       toolUsed() {
         if (!get().toolLocked) set({ tool: null })
