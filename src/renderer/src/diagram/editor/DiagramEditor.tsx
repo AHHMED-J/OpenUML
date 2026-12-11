@@ -86,6 +86,7 @@ import { DragOverlay, SelectionOverlay, type DragPreview } from './Overlays'
 import { junctionOn } from '../simplespace/connections'
 import { HighlightOverlay } from './HighlightOverlay'
 import { applyQuickEdit } from './quickEditApply'
+import { drawnRowsOf, offsetAtPoint } from './inPlaceCaret'
 import { endLiveText, freezeTextSize, setLiveText } from './liveText'
 import { DEFAULT_FONT } from '../core'
 import { QuickEditor, type QuickEditAction, type QuickEditState } from './QuickEditor'
@@ -515,14 +516,14 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     const en = live.current.env
     return en !== null && hooksFor(en.diagram)?.growsWithText === true && textFieldOf(target) !== null
   }
-  const openRegion = useCallback((viewId: string, region: EditRegion) => {
+  const openRegion = useCallback((viewId: string, region: EditRegion, caret?: number) => {
     // A text typed now keeps the letter size it has now (it grows the block instead of changing size).
     // The letter the typing keeps is the view's own size (the region's font may already be fitted to the block).
     if (live.current.env && hooksFor(live.current.env.diagram)?.growsWithText === true) {
       const own = (repository.get(viewId) as unknown as { font?: { size?: number } } | undefined)?.font?.size
       freezeTextSize(viewId, typeof own === 'number' ? own : DEFAULT_FONT.size)
     }
-    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}), ...(region.enterNext ? { enterNext: true } : {}), ...(region.lineHeight ? { lineHeight: region.lineHeight } : {}) })
+    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}), ...(region.enterNext ? { enterNext: true } : {}), ...(region.lineHeight ? { lineHeight: region.lineHeight } : {}), ...(caret !== undefined ? { caret } : {}) })
   }, [])
 
   const openQuickEdit = useCallback(
@@ -1336,6 +1337,13 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     }
   }
 
+  /** A text edited in place opens with the caret on the character under the pointer (at its end when none is). */
+  const caretUnder = (viewId: string, region: EditRegion, clientX: number, clientY: number): number | undefined => {
+    if (!region.inPlace) return undefined
+    const field = textFieldOf(region.target)
+    if (field !== 'name' && field !== 'body') return undefined
+    return offsetAtPoint(drawnRowsOf(viewId, field), clientX, clientY) ?? region.text.length
+  }
   const onDoubleClick = (e: React.MouseEvent<SVGSVGElement>): void => {
     const { layout: l, env: en, selectedSet: sel, zoom: z, tool: t } = live.current
     if (!l || !en || t) return
@@ -1374,7 +1382,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         else select({ elements: [target._id] })
         return
       }
-      if (hit.region) openRegion(hit.viewId, hit.region)
+      if (hit.region) openRegion(hit.viewId, hit.region, caretUnder(hit.viewId, hit.region, e.clientX, e.clientY))
       else openQuickEdit(hit.viewId)
     } else if (hit.kind === 'edge-label') {
       const label = hit.label

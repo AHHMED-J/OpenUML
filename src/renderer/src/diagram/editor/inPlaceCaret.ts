@@ -103,6 +103,30 @@ export function inPlaceGeometry(input: GeometryInput): InPlaceGeometry {
   }
 }
 
+/**
+ * The offset in the field of the point (client pixels) over its drawn lines: the line under the point (or the
+ * nearest one), then the gap between characters nearest to it. Null when the field draws no line.
+ */
+export function offsetAtPoint(rows: readonly DrawnRow[], x: number, y: number): number | null {
+  let best: DrawnRow | null = null
+  let bestDistance = Infinity
+  for (const row of rows) {
+    const top = row.chars[0]?.top ?? row.point.top
+    const height = row.chars[0]?.height || row.point.height
+    const distance = y < top ? top - y : y > top + height ? y - top - height : 0
+    if (distance < bestDistance) {
+      best = row
+      bestDistance = distance
+    }
+  }
+  if (!best) return null
+  for (let i = 0; i < best.chars.length; i++) {
+    const c = best.chars[i]!
+    if (x < c.left + c.width / 2) return best.start + i
+  }
+  return best.start + best.length
+}
+
 /** The drawn lines of a field of a view, read from the page (client pixels). */
 export function drawnRowsOf(viewId: string, field: 'name' | 'body'): DrawnRow[] {
   const group = document.querySelector(`g[data-view-id="${CSS.escape(viewId)}"]`)

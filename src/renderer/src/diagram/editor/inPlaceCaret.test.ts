@@ -1,6 +1,6 @@
 /** The caret and the selection of an in-place edit: they sit on the drawn text, and move to the container's coordinates once. */
 import { describe, expect, it } from 'vitest'
-import { fallbackCaret, inPlaceGeometry, type Box, type DrawnRow } from './inPlaceCaret'
+import { fallbackCaret, inPlaceGeometry, offsetAtPoint, type Box, type DrawnRow } from './inPlaceCaret'
 
 /** A row of `text` drawn at x from `left`, every character `w` wide and `h` tall, on line `top`. */
 function row(start: number, text: string, left: number, top: number, w = 10, h = 20): DrawnRow {
@@ -83,5 +83,30 @@ describe('the in-place caret', () => {
 
   it('the fallback caret is one line tall even when the field is taller', () => {
     expect(fallbackCaret({ left: 0, top: 0, width: 100, height: 200 }, 20)).toEqual({ left: 50, top: 90, width: 0, height: 20 })
+  })
+})
+
+describe('offsetAtPoint', () => {
+  const row = (start: number, top: number, n: number): DrawnRow => ({
+    start,
+    length: n,
+    chars: Array.from({ length: n }, (_, i) => ({ left: 100 + i * 10, top, width: 10, height: 20 })),
+    point: { left: 100, top, width: 0, height: 20 }
+  })
+  const rows = [row(0, 0, 6), row(7, 20, 5)]
+
+  it('puts the caret in the gap nearest to the pointer, on the line under it', () => {
+    expect(offsetAtPoint(rows, 101, 10)).toBe(0)
+    expect(offsetAtPoint(rows, 126, 10)).toBe(3)
+    expect(offsetAtPoint(rows, 124, 30)).toBe(9)
+  })
+
+  it('takes the nearest line above or below the text, and the end of a line right of it', () => {
+    expect(offsetAtPoint(rows, 500, -15)).toBe(6)
+    expect(offsetAtPoint(rows, 50, 90)).toBe(7)
+  })
+
+  it('is null when the field draws no line', () => {
+    expect(offsetAtPoint([], 0, 0)).toBeNull()
   })
 })

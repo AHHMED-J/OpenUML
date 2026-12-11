@@ -26,6 +26,8 @@ export interface QuickEditState {
   readonly enterNext?: boolean
   /** Line height of the text as the layout draws it (see `EditRegion.lineHeight`). */
   readonly lineHeight?: number
+  /** Where the caret starts (an offset in the text); without it the whole text is selected. */
+  readonly caret?: number
 }
 
 export type QuickEditAction = 'commit' | 'add-item' | 'add-operation' | 'previous' | 'next'
@@ -68,7 +70,9 @@ export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: Q
     const el = ref.current
     if (!el) return
     el.focus()
-    el.select()
+    if (state.caret !== undefined) el.setSelectionRange(state.caret, state.caret)
+    else el.select()
+    // Only when the editor opens: the caret then follows the typing.
   }, [])
 
   const finish = (action: QuickEditAction): void => {
