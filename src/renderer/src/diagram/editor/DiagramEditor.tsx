@@ -209,12 +209,9 @@ function gestureChange(g: Gesture, env: DiagramEnv, layout: DiagramLayout): (() 
       return g.moved && labelViewId ? () => moveEdgeLabel(env, layout, g.edgeId, labelViewId, g.current) : null
     }
     case 'create-node':
-      // A drawn rectangle shows the new element itself; where it cannot be placed, the outline stays.
-      return g.rect.width >= 4 || g.rect.height >= 4
-        ? () => {
-            if (!createNodeAt(env, layout, g.kind as never, g.rect)) throw new Error(`${g.kind} cannot be placed here`)
-          }
-        : null
+      // No live layout while drawing: the outline follows the pointer, and the element is placed on release.
+      // A dry run per frame re-laid-out and re-rendered the whole diagram, which made the drag jump.
+      return null
     default:
       return null
   }
