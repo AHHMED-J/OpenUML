@@ -60,16 +60,20 @@ describe('a branch of a T', () => {
     expect(end(t)?.x).toBeCloseTo(280, 3)
   })
 
-  it('stops at the start of the line when its block is far to the left', () => {
+  it('leaves the line for the outline of A when its block is far to the left', () => {
     const t = tee()
     t.engine.transact('move c', (bl) => bl.set(t.c, 'left', -600))
-    expect(start(t)?.x).toBeCloseTo(160, 3)
+    // A spans x 0..160, y 0..90: the branch starts on A's border, not on the line.
+    expect(start(t)?.x).toBeCloseTo(0, 3)
+    expect(start(t)?.y).toBeGreaterThanOrEqual(-EPS)
+    expect(start(t)?.y).toBeLessThanOrEqual(90 + EPS)
   })
 
-  it('stops at the end of the line when its block is far to the right', () => {
+  it('leaves the line for the outline of B when its block is far to the right', () => {
     const t = tee()
     t.engine.transact('move c', (bl) => bl.set(t.c, 'left', 900))
-    expect(start(t)?.x).toBeCloseTo(400, 3)
+    // B spans x 400..560: the branch starts on B's right border.
+    expect(start(t)?.x).toBeCloseTo(560, 3)
   })
 
   it('moving its block up or down only changes the length of the branch', () => {
@@ -81,13 +85,16 @@ describe('a branch of a T', () => {
     expect(end(t)?.x).toBeCloseTo(280, 3)
   })
 
-  it('follows the line when its blocks move', () => {
+  it('leaves the line when its column falls outside it, and returns when it is back inside', () => {
     const t = tee()
-    // B moved left: the line now runs from A's right side (160) to B's left side (200).
+    // B moved left to 200: the line now spans x 160..200, and C's column (280) is outside it.
     t.engine.transact('move b', (bl) => bl.set(t.b, 'left', 200))
-    expect(start(t)?.x).toBeGreaterThanOrEqual(160 - EPS)
-    expect(start(t)?.x).toBeLessThanOrEqual(200 + EPS)
-    expect(end(t)?.x).toBeCloseTo(start(t)?.x ?? 0, 3)
+    expect(start(t)?.y).toBeCloseTo(90, 3) // B's bottom border, not the line (y 45)
+    // B back to 400: the span covers C's column again, so the branch hangs on the line, vertical.
+    t.engine.transact('move b', (bl) => bl.set(t.b, 'left', 400))
+    expect(start(t)?.x).toBeCloseTo(280, 3)
+    expect(start(t)?.y).toBeCloseTo(45, 3)
+    expect(end(t)?.x).toBeCloseTo(280, 3)
   })
 
   it('refuses a cycle: a line cannot hang on a branch of itself', () => {

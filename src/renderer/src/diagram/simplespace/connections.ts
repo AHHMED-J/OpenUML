@@ -197,14 +197,48 @@ function meetPoint(line: readonly Point[], at: Point): Point | null {
 }
 
 /** The route of a connection: the automatic one with its ends on the blocks' borders, or at their pinned anchors. */
+/** Whether `at` lies within the extent of a line's route (its columns, or rows for a vertical line). */
+function inSpan(line: readonly Point[], at: Point): boolean {
+  const first = line[0]
+  const last = line[line.length - 1]
+  if (!first || !last || line.length < 2) return false
+  const EPS_SPAN = 0.5
+  if (Math.abs(last.x - first.x) >= Math.abs(last.y - first.y)) {
+    return at.x >= Math.min(first.x, last.x) - EPS_SPAN && at.x <= Math.max(first.x, last.x) + EPS_SPAN
+  }
+  return at.y >= Math.min(first.y, last.y) - EPS_SPAN && at.y <= Math.max(first.y, last.y) + EPS_SPAN
+}
+
+/** The block at the end of a line that is nearest to `block` (the end a branch leaves from once it is off the line). */
+function nearestEndOf(line: EdgeView, block: View, ctx: LayoutContext): View | null {
+  const target = centerOf(block, ctx)
+  const ends = [line.tail, line.head].filter((v): v is View => v !== null)
+  let best: View | null = null
+  let bestDistance = Infinity
+  for (const end of ends) {
+    const c = centerOf(end, ctx)
+    const d = Math.hypot(c.x - target.x, c.y - target.y)
+    if (d < bestDistance) {
+      best = end
+      bestDistance = d
+    }
+  }
+  return best
+}
+
 export function routeConnection(edge: EdgeView, ctx: LayoutContext, depth = 0): RoutedEdge {
-  const routed = routeEdgeView(edge, ctx)
-  const points = [...routed.points]
-  if (points.length < 2) return routed
-  // A branch of a T: its start is where its block's column (or row) meets the line it hangs on.
+  // A branch of a T: its start is where its block's column (or row) meets the line it hangs on, while that column
+  // is within the line. Off the line, the branch is an ordinary connection from the line's end nearest its block.
   const parentId = hangsOn(edge)
   const parent = parentId !== null && depth < MAX_DEPTH ? (ctx.repository.get(parentId) as EdgeView | undefined) : undefined
-  const junction = parent && mayHangOn(edge, parent, ctx) ? meetPoint(routeConnection(parent, ctx, depth + 1).points, centerOf(edge.head, ctx)) : null
+  const parentLine = parent && mayHangOn(edge, parent, ctx) ? routeConnection(parent, ctx, depth + 1).points : null
+  const column = centerOf(edge.head, ctx)
+  const junction = parentLine && inSpan(parentLine, column) ? meetPoint(parentLine, column) : null
+  const nearest = parent && parentLine && !junction ? nearestEndOf(parent, edge.head as View, ctx) : null
+  const subject: EdgeView = nearest ? { ...edge, tail: nearest } : edge
+  const routed = routeEdgeView(subject, ctx)
+  const points = [...routed.points]
+  if (points.length < 2) return routed
   const free = freeStartOf(edge)
   for (const end of ['tail', 'head'] as const) {
     if (end === 'tail' && free) {
@@ -215,8 +249,8 @@ export function routeConnection(edge: EdgeView, ctx: LayoutContext, depth = 0): 
       points[0] = junction
       continue
     }
-    const anchor = parseAnchor(edge[FIELD[end]])
-    const block = edge[end]
+    const anchor = parseAnchor(subject[FIELD[end]])
+    const block = subject[end]
     const box = block ? ctx.nodeLayout(block._id)?.box : undefined
     if (!box) continue
     if (end === 'head' && junction) {
