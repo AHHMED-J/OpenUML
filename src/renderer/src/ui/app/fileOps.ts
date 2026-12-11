@@ -4,7 +4,17 @@
  */
 import runtime from 'virtual:openuml-viewer'
 import { diagramToPdfPage, diagramToPngBase64, diagramToSvg } from '../../export'
-import { getTextMeasurer, type CanvasMode } from '../../diagram'
+import { getTextMeasurer, isSimpleSpaceDiagram, type CanvasMode } from '../../diagram'
+import {
+  base64Of,
+  CorruptFileError,
+  decodeBase64,
+  isSimpleSpacePath,
+  NewerFormatError,
+  packSimpleSpace,
+  SIMPLE_SPACE_EXTENSION,
+  unpackSimpleSpace
+} from '../../format/simpleSpaceFile'
 import { buildWebsiteDigest, diagramsInTreeOrder, websiteHtml } from '../../website'
 import { explorerLabel } from '../explorer/tree'
 import type { WebsiteChoice } from '../uiStore'
@@ -16,7 +26,11 @@ import { baseName } from '../recentFiles'
 import { uiStore } from '../uiStore'
 import { bridge, isMac, platform } from './bridge'
 
-const MDJ_FILTERS = [{ name: 'Models', extensions: ['mdj'] }]
+/** Open and save: a Simple Space file (`.ssp`) first, the `.mdj` model file second. */
+const PROJECT_FILTERS = [
+  { name: 'OpenUML Simple Space', extensions: ['ssp'] },
+  { name: 'Models', extensions: ['mdj'] }
+]
 const ps = () => projectStore.getState()
 const ui = () => uiStore.getState()
 
@@ -142,10 +156,16 @@ function loadProject(text: string, path: string | null, label = path ? baseName(
 export async function openProjectDialog(): Promise<void> {
   const b = requireBridge()
   if (!(await confirmDiscardChanges())) return
-  const result = await b.openTextFile(MDJ_FILTERS)
-  if (!result) return
+  const picked = await b.openProjectFile(PROJECT_FILTERS)
+  if (!picked) return
+  let text: string
+  try {
+    text = picked.format === 'text' ? picked.content : await unpackSimpleSpace(decodeBase64(picked.base64))
+  } catch (err) {
+    throw new Error(openFailure(picked.path, err))
+  }
   rememberWorkingDiagrams()
-  loadProject(result.content, result.path)
+  loadProject(text, picked.path)
 }
 
 /** Opens a bundled example (text compiled into the app, no file access) after the unsaved-changes prompt. */
@@ -160,8 +180,9 @@ export async function openProjectPath(path: string, askToSave = true): Promise<v
   if (askToSave && !(await confirmDiscardChanges())) return
   let text: string
   try {
-    text = await b.readTextFile(path)
-  } catch {
+    text = isSimpleSpacePath(path) ? await unpackSimpleSpace(decodeBase64(await b.readProjectBytes(path))) : await b.readTextFile(path)
+  } catch (err) {
+    if (err instanceof NewerFormatError || err instanceof CorruptFileError) throw new Error(openFailure(path, err))
     ui().removeRecent(path)
     throw new Error(`Failed to open ${path}: the file no longer exists or cannot be read.`)
   }
@@ -174,7 +195,8 @@ async function writeProject(path: string): Promise<void> {
   const { engine } = ps()
   const point = engine.savePoint
   const text = ps().serializeProject()
-  await requireBridge().writeTextFile(path, text)
+  if (isSimpleSpacePath(path)) await requireBridge().writeBinaryFile(path, base64Of(await packSimpleSpace(text)))
+  else await requireBridge().writeTextFile(path, text)
   // The project was replaced (new/open) while writing: the open one was not saved.
   if (ps().engine !== engine) return
   ps().markSaved(path, point)
@@ -194,7 +216,7 @@ export function nameProjectAfterFile(path: string): boolean {
   const { project, engine } = ps()
   const name = project.name?.trim() ?? ''
   if (name && name !== DEFAULT_PROJECT_NAME) return false
-  const stem = baseName(path).replace(/\.mdj$/i, '').trim()
+  const stem = baseName(path).replace(/\.(mdj|ssp)$/i, '').trim()
   if (!stem) return false
   rename(engine, project, stem)
   return true
@@ -224,9 +246,10 @@ export async function saveProjectAs(): Promise<boolean> {
   const b = requireBridge()
   const current = ps().filePath
   const projectName = ps().project.name?.trim()
-  let path = await b.chooseSavePath(current ? baseName(current) : `${projectName || DEFAULT_PROJECT_NAME}.mdj`, MDJ_FILTERS)
+  const defaultExtension = hasSimpleSpace() ? SIMPLE_SPACE_EXTENSION : '.mdj'
+  let path = await b.chooseSavePath(current ? baseName(current) : `${projectName || DEFAULT_PROJECT_NAME}${defaultExtension}`, PROJECT_FILTERS)
   if (!path) return false
-  if (!/\.mdj$/i.test(path)) path += '.mdj'
+  if (!/\.(mdj|ssp)$/i.test(path)) path += defaultExtension
   const { engine } = ps()
   const renamed = nameProjectAfterFile(path)
   const renameOp = engine.savePoint.top
@@ -315,7 +338,7 @@ export async function exportAllDiagramsPdf(): Promise<void> {
   const b = requireBridge()
   const diagrams = diagramsInTreeOrder(ps().repository)
   if (diagrams.length === 0) throw new Error('No diagram to export.')
-  const name = ps().filePath ? baseName(ps().filePath as string).replace(/\.mdj$/i, '') : ps().project.name
+  const name = ps().filePath ? baseName(ps().filePath as string).replace(/\.(mdj|ssp)$/i, '') : ps().project.name
   let path = await b.chooseSavePath(`${exportFileName(name ?? '')}.pdf`, [{ name: 'PDF', extensions: ['pdf'] }])
   if (!path) return
   if (!path.toLowerCase().endsWith('.pdf')) path += '.pdf'
@@ -364,7 +387,7 @@ function chooseWebsiteContent(title: string): Promise<WebsiteChoice | null> {
 export async function exportWebsite(): Promise<void> {
   const b = requireBridge()
   if (ps().repository.diagrams().length === 0) throw new Error('No diagram to export.')
-  const fileName = ps().filePath ? baseName(ps().filePath as string).replace(/\.mdj$/i, '') : ''
+  const fileName = ps().filePath ? baseName(ps().filePath as string).replace(/\.(mdj|ssp)$/i, '') : ''
   const choice = await chooseWebsiteContent(ps().project.name?.trim() || fileName || DEFAULT_PROJECT_NAME)
   if (!choice) return
   let path = await b.chooseSavePath(`${exportFileName(choice.title)}.html`, [{ name: 'Web Page', extensions: ['html'] }])
@@ -379,4 +402,17 @@ export async function exportWebsite(): Promise<void> {
   })
   await b.writeTextFile(path, await websiteHtml(digest, runtime))
   ui().toast(`Exported ${baseName(path)}`)
+}
+
+/** True when the project holds a Simple Space diagram: its default save format is `.ssp`. */
+function hasSimpleSpace(): boolean {
+  return ps().repository.diagrams().some((d) => isSimpleSpaceDiagram(d))
+}
+
+/** The message for a file that cannot be opened: a newer OpenUML wrote it, or it is damaged. */
+function openFailure(path: string, err: unknown): string {
+  const name = baseName(path)
+  if (err instanceof NewerFormatError) return `${name} was saved by a newer version of OpenUML. Update OpenUML to open it.`
+  if (err instanceof CorruptFileError) return `${name} is damaged or is not an OpenUML Simple Space file (${err.message}).`
+  return `Failed to open ${name}: ${err instanceof Error ? err.message : String(err)}`
 }

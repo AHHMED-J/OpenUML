@@ -23,6 +23,9 @@ export interface OpenFileResult {
   content: string
 }
 
+/** A project file the user picked: `.mdj` as text, `.ssp` (a binary container) as base64. */
+export type OpenProjectFile = { readonly path: string; readonly format: 'text'; readonly content: string } | { readonly path: string; readonly format: 'binary'; readonly base64: string }
+
 /** Version and build information of the running application. */
 export interface AppInfo {
   version: string
@@ -73,10 +76,12 @@ export interface OpenUmlBridge {
   setMenu(menu: MenuItemSpec[]): void
   /** Subscribe to commands triggered from the native menu. Returns an unsubscribe function. */
   onCommand(listener: (command: string) => void): () => void
-  /** Show an open dialog and read the selected text file. Resolves null if cancelled. */
-  openTextFile(filters: FileFilter[]): Promise<OpenFileResult | null>
+  /** Show an open dialog for a project file and read it. Resolves null if cancelled. */
+  openProjectFile(filters: FileFilter[]): Promise<OpenProjectFile | null>
   /** Read a text file by path (used for recent files). */
   readTextFile(path: string): Promise<string>
+  /** Read a project file's bytes by path, as base64 (a `.ssp` file is a binary container). */
+  readProjectBytes(path: string): Promise<string>
   /** Show a save dialog. Resolves the chosen path or null if cancelled. */
   chooseSavePath(defaultName: string, filters: FileFilter[]): Promise<string | null>
   writeTextFile(path: string, content: string): Promise<void>
@@ -127,8 +132,9 @@ export interface OpenUmlBridge {
 export const IpcChannels = {
   setMenu: 'openuml:set-menu',
   command: 'openuml:command',
-  openTextFile: 'openuml:open-text-file',
+  openProjectFile: 'openuml:open-project-file',
   readTextFile: 'openuml:read-text-file',
+  readProjectBytes: 'openuml:read-project-bytes',
   chooseSavePath: 'openuml:choose-save-path',
   writeTextFile: 'openuml:write-text-file',
   writeBinaryFile: 'openuml:write-binary-file',

@@ -5,10 +5,11 @@
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { PROJECT_EXTENSIONS } from '../shared/projectFiles'
 import { isAbsolutePath } from './ipcValidation'
 
 /** Project files the renderer may read by path (recent files, files opened by the OS). */
-const READABLE_EXTENSIONS: ReadonlySet<string> = new Set(['.mdj'])
+const READABLE_EXTENSIONS: ReadonlySet<string> = new Set(PROJECT_EXTENSIONS)
 
 /**
  * Largest project file read (256 MiB). Far above real models; it keeps a hostile or wrong file
@@ -111,6 +112,11 @@ export class FileTooLargeError extends Error {
  * a planted `model.mdj` link cannot expose another file.
  */
 export async function readProjectFile(path: string, requireProjectTarget: boolean, maxBytes = MAX_PROJECT_BYTES): Promise<string> {
+  return (await readProjectBytes(path, requireProjectTarget, maxBytes)).toString('utf8')
+}
+
+/** Reads a project file's raw bytes, under the same rules as `readProjectFile`. */
+export async function readProjectBytes(path: string, requireProjectTarget: boolean, maxBytes = MAX_PROJECT_BYTES): Promise<Buffer> {
   if (requireProjectTarget) {
     const target = await realpath(path)
     if (!READABLE_EXTENSIONS.has(extname(target).toLowerCase())) throw new Error(`${basename(path)} is not a project file`)
@@ -118,7 +124,7 @@ export async function readProjectFile(path: string, requireProjectTarget: boolea
   const info = await stat(path)
   if (!info.isFile()) throw new Error(`${basename(path)} is not a file`)
   if (info.size > maxBytes) throw new FileTooLargeError(path, info.size)
-  return readFile(path, 'utf8')
+  return readFile(path)
 }
 
 /**

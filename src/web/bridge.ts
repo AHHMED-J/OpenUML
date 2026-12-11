@@ -55,7 +55,12 @@ export function createWebBridge(env: WebBridgeEnv): WebBridge {
     },
     setMenu: () => undefined,
     onCommand: noop,
-    openTextFile: (filters) => env.files.openTextFile(filters),
+    // The web version opens `.mdj` files only, as text.
+    openProjectFile: async (filters) => {
+      const picked = await env.files.openTextFile(filters)
+      return picked && { path: picked.path, format: 'text', content: picked.content }
+    },
+    readProjectBytes: () => Promise.reject(new Error('Simple Space files are not supported in the web version yet')),
     readTextFile: (path) => env.files.readTextFile(path),
     chooseSavePath: (defaultName, filters) => env.files.chooseSavePath(defaultName, filters),
     writeTextFile: (path, content) => env.files.write(path, content),

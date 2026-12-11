@@ -2,9 +2,10 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shel
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { IpcChannels, type MenuItemSpec, type PdfPage, type UpdateCheckResult } from '../shared/ipc'
+import { IpcChannels, type MenuItemSpec, type OpenProjectFile, type PdfPage, type UpdateCheckResult } from '../shared/ipc'
+import { isSimpleSpacePath } from '../shared/projectFiles'
 import { APP_ENTRY_URL, APP_ORIGIN, APP_SCHEME, resolveAppAsset } from './appProtocol'
-import { FileAccess, readProjectFile, writeFileAtomic } from './fileAccess'
+import { FileAccess, readProjectBytes, readProjectFile, writeFileAtomic } from './fileAccess'
 import {
   allowedExternalUrl,
   findFileArgument,
@@ -279,23 +280,32 @@ function registerIpc(): void {
     Menu.setApplicationMenu(Menu.buildFromTemplate(template))
   })
 
-  handle(IpcChannels.openTextFile, async (_event, filters) => {
+  handle(IpcChannels.openProjectFile, async (_event, filters) => {
     if (!mainWindow) return null
     const result = await dialog.showOpenDialog(mainWindow, { properties: ['openFile'], filters: sanitizeFilters(filters) })
     const path = result.filePaths[0]
     if (result.canceled || !path) return null
     // The user picked this file, so a symbolic link to any file name is followed.
-    const content = await readProjectFile(path, false)
+    const picked: OpenProjectFile = isSimpleSpacePath(path)
+      ? { path, format: 'binary', base64: (await readProjectBytes(path, false)).toString('base64') }
+      : { path, format: 'text', content: await readProjectFile(path, false) }
     fileAccess.grantFile(path)
-    return { path, content }
+    return picked
   })
 
   handle(IpcChannels.readTextFile, async (_event, path) => {
-    if (!fileAccess.canRead(path)) throw denied(path)
+    if (!fileAccess.canRead(path) || isSimpleSpacePath(path)) throw denied(path)
     const content = await readProjectFile(path, true)
     // A project opened by path (recent files, the OS) may be saved back in place.
     fileAccess.grantFile(path)
     return content
+  })
+
+  handle(IpcChannels.readProjectBytes, async (_event, path) => {
+    if (!fileAccess.canRead(path) || !isSimpleSpacePath(path)) throw denied(path)
+    const bytes = await readProjectBytes(path, true)
+    fileAccess.grantFile(path)
+    return bytes.toString('base64')
   })
 
   handle(IpcChannels.chooseSavePath, async (_event, defaultName, rawFilters) => {
