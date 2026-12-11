@@ -113,6 +113,9 @@ export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: Q
   const font = state.font
   const inPlace = state.inPlace
   const width = inPlace ? state.box.width * zoom : Math.max(state.box.width * zoom, 120)
+  // A field that takes highlights is drawn by the layout while it is edited (its text and highlights live there), so the
+  // field itself only shows the caret and the selection: they stay in step with what is drawn, and nothing is covered.
+  const drawnByLayout = inPlace !== undefined && Object.keys(markAttributes(state.target)).length > 0
   const lineHeight = font.size * zoom
   const style: React.CSSProperties = {
     position: 'absolute',
@@ -127,9 +130,10 @@ export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: Q
     fontSize: lineHeight,
     fontWeight: isBold(font) ? 'bold' : 'normal',
     fontStyle: isItalic(font) ? 'italic' : 'normal',
-    color: inPlace ? inPlace.color : editorText,
+    color: inPlace ? (drawnByLayout ? 'transparent' : inPlace.color) : editorText,
+    caretColor: inPlace ? inPlace.color : undefined,
     // In place, the field takes the color behind the text so the text drawn underneath does not show through (it would read as a doubled shadow).
-    background: inPlace ? (inPlace.background ?? 'transparent') : editorField,
+    background: inPlace ? (drawnByLayout ? 'transparent' : (inPlace.background ?? 'transparent')) : editorField,
     border: inPlace ? 'none' : `1px solid ${invalid ? '#e5484d' : '#4f99ff'}`,
     outline: 'none',
     borderRadius: 2,

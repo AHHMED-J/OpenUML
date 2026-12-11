@@ -607,6 +607,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
             applied = false
             return
           }
+          if (!unchanged && live.current.env) hooksFor(live.current.env.diagram)?.quickEditApplied?.(live.current.env, current.viewId, current.target, current.text, text)
           const grown = repository.get(current.viewId) as (View & { left: number; top: number; width: number; height: number }) | undefined
           if (typed && live.current.env && grown && (typed.height > grown.height || typed.width > grown.width)) resizeNode(live.current.env, grown._id, { left: grown.left, top: grown.top, width: Math.max(grown.width, typed.width), height: Math.max(grown.height, typed.height) })
         })

@@ -43,7 +43,7 @@ import {
 } from '../core'
 import type { ComponentType } from 'react'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
-import type { DiagramLayout, NodeLayout } from '../layout/types'
+import type { DiagramLayout, EditTarget, NodeLayout } from '../layout/types'
 import { edgeNotationFor, nodeNotationFor, type ContainerBehavior } from '../render/registry'
 import { connectionRefusal, placementRefusal, readableName, reconnectRefusal, refusalReason, withArticle, type RefusalHandler } from './feedback'
 
@@ -84,6 +84,8 @@ export interface DiagramHooks {
   deleteViews?(env: DiagramEnv, views: readonly View[]): View[]
   /** Reconnects an edge end (`at`: where it was released); `undefined` = use the default. */
   reconnect?(env: DiagramEnv, edge: EdgeView, end: 'tail' | 'head', view: View, at: Point | undefined): boolean | undefined
+  /** A text edited in place was applied: `oldText` became `newText` (for things that follow the text, such as highlights). */
+  quickEditApplied?(env: DiagramEnv, viewId: string, target: EditTarget, oldText: string, newText: string): void
   /** An edge end dragged onto empty canvas (no block, no line): `true` when the hook detached it at `at`. */
   detachEnd?(env: DiagramEnv, edgeId: string, end: 'tail' | 'head', at: Point): boolean
   /**

@@ -11,7 +11,7 @@ import { nodeLayout, styleOf } from '../layout/helpers'
 import type { EditRegion, LayoutContext, NodeLayout, TextLine } from '../layout/types'
 import { liveTextOf, frozenTextSize } from '../editor/liveText'
 import { fitText } from './fit'
-import { marksOf, parseMarks } from './marks'
+import { adjustMarks, marksOf, parseMarks } from './marks'
 import { imageOf } from './image'
 import { SIMPLESPACE_TITLE_SYNTAX } from './quickEdit'
 
@@ -139,7 +139,10 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       let y = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0)
       const lines: TextLine[] = []
       const highlights: Array<{ rect: Rect; color: string }> = []
-      const marks = parseMarks(model?.['marks'])
+      // Marks follow the text as it is typed: the texts shown are the live ones, so the marks are moved from the stored text to them.
+      const storedName = typeof model?.['name'] === 'string' ? (model['name'] as string) : ''
+      const storedBody = typeof model?.['body'] === 'string' ? (model['body'] as string) : ''
+      const marks = adjustMarks(adjustMarks(parseMarks(model?.['marks']), 'name', storedName, title), 'body', storedBody, body)
       const place = (rows: readonly string[], font: typeof style.font, h: number, field: 'name' | 'body'): void => {
         // Each row is a run of the field's text: its offset is found in order, so a highlight lands on the right characters.
         const source = field === 'name' ? title : body

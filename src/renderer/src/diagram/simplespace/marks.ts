@@ -74,3 +74,33 @@ export function withMark(marks: readonly TextMark[], field: MarkField, start: nu
 export function marksOf(marks: readonly TextMark[], field: MarkField): TextMark[] {
   return marks.filter((m) => m.field === field)
 }
+
+/**
+ * The marks after `oldText` becomes `newText` (one edit: the common prefix and suffix stay, the middle is replaced).
+ * Typing before a mark moves it; typing inside stretches it; typing right after it leaves it; a deleted part is
+ * cut out, and a mark that disappears entirely is dropped. Only marks of `field` move.
+ */
+export function adjustMarks(marks: readonly TextMark[], field: MarkField, oldText: string, newText: string): TextMark[] {
+  if (oldText === newText) return [...marks]
+  let p = 0
+  const shortest = Math.min(oldText.length, newText.length)
+  while (p < shortest && oldText[p] === newText[p]) p++
+  let suffix = 0
+  while (suffix < shortest - p && oldText[oldText.length - 1 - suffix] === newText[newText.length - 1 - suffix]) suffix++
+  const oldEnd = oldText.length - suffix // the replaced part of the old text is [p, oldEnd)
+  const inserted = newText.length - suffix - p // length of the new part, which starts at p
+  const delta = inserted - (oldEnd - p)
+  const mapStart = (s: number): number => (s < p ? s : s >= oldEnd ? s + delta : p + inserted)
+  const mapEnd = (e: number): number => (e <= p ? e : e >= oldEnd ? e + delta : p + inserted)
+  const out: TextMark[] = []
+  for (const m of marks) {
+    if (m.field !== field) {
+      out.push(m)
+      continue
+    }
+    const start = mapStart(m.start)
+    const end = mapEnd(m.end)
+    if (end > start) out.push({ ...m, start, end })
+  }
+  return out
+}

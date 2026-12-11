@@ -14,6 +14,8 @@ import { layoutBlock, scaleOf } from './layout'
 import { openTargetOf } from './navigation'
 import { registerSimpleSpaceQuickEdit } from './quickEdit'
 import { BlockNode, ConnectionLine } from './render'
+import { adjustMarks, parseMarks, serializeMarks, type MarkField } from './marks'
+import { SIMPLESPACE_TITLE_SYNTAX } from './quickEdit'
 
 export * from './navigation'
 export * from './flow'
@@ -41,6 +43,15 @@ export function registerSimpleSpaceNotations(): void {
     // A dropped line end lands on a block, or on a line (a branch of a T).
     pickReconnect(layout, p) {
       return hitTestDiagram(layout, p, { selected: new Set(), zoom: 1, nodesOnly: true })?.viewId ?? lineUnder(layout, p)
+    },
+    // A highlighted text follows its edit: the marks move with the characters typed or deleted around them.
+    quickEditApplied(env, viewId, target, oldText, newText) {
+      const field: MarkField | null = target.kind === 'field' && target.field === 'body' ? 'body' : target.kind === 'custom' && target.syntax === SIMPLESPACE_TITLE_SYNTAX ? 'name' : null
+      const model = (env.engine.repository.get(viewId) as View | undefined)?.model
+      if (!field || !model) return
+      const moved = adjustMarks(parseMarks(model['marks']), field, oldText, newText)
+      if (serializeMarks(moved) === serializeMarks(parseMarks(model['marks']))) return
+      env.engine.transact('Move Highlights', (b) => b.set(model, 'marks', serializeMarks(moved)))
     },
     // Dragging a branch's end off every line and block frees it: it stays a line from where it was released.
     detachEnd(env, edgeId, end, at) {
