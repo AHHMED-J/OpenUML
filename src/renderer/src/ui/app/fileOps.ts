@@ -242,15 +242,36 @@ export async function saveProject(): Promise<boolean> {
   return writeOrReport(path)
 }
 
+/**
+ * What Save As proposes: the file's name with the format the project is saved in by default (a project with a
+ * Simple Space is a .ssp), and that format first among the filters (the save panel takes the first one).
+ */
+export function saveAsProposal(currentName: string | null, projectName: string, defaultExtension: string): { name: string; filters: typeof PROJECT_FILTERS } {
+  const stem = currentName ? currentName.replace(/\.(mdj|ssp)$/i, '') : projectName
+  const filters = defaultExtension === SIMPLE_SPACE_EXTENSION ? PROJECT_FILTERS : [...PROJECT_FILTERS].reverse()
+  return { name: `${stem}${defaultExtension}`, filters }
+}
+
+/**
+ * The path a project is written to from the save panel's answer: a name typed with the other format's extension
+ * gets the panel's one appended ("plan.mdj.ssp"); the typed one is kept. A name with none gets the default.
+ */
+export function savedProjectPath(chosen: string, defaultExtension: string): string {
+  const doubled = /\.(mdj|ssp)\.(mdj|ssp)$/i.exec(chosen)
+  if (doubled) return chosen.slice(0, chosen.length - doubled[2]!.length - 1)
+  return /\.(mdj|ssp)$/i.test(chosen) ? chosen : chosen + defaultExtension
+}
+
 export async function saveProjectAs(): Promise<boolean> {
   commitPendingEdits()
   const b = requireBridge()
   const current = ps().filePath
   const projectName = ps().project.name?.trim()
   const defaultExtension = hasSimpleSpace() ? SIMPLE_SPACE_EXTENSION : '.mdj'
-  let path = await b.chooseSavePath(current ? baseName(current) : `${projectName || DEFAULT_PROJECT_NAME}${defaultExtension}`, PROJECT_FILTERS)
-  if (!path) return false
-  if (!/\.(mdj|ssp)$/i.test(path)) path += defaultExtension
+  const proposal = saveAsProposal(current ? baseName(current) : null, projectName || DEFAULT_PROJECT_NAME, defaultExtension)
+  const chosen = await b.chooseSavePath(proposal.name, proposal.filters)
+  if (!chosen) return false
+  const path = savedProjectPath(chosen, defaultExtension)
   const { engine } = ps()
   const renamed = nameProjectAfterFile(path)
   const renameOp = engine.savePoint.top

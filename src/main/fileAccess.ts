@@ -35,10 +35,21 @@ export class FileAccess {
     return this.platform === 'linux' ? full : full.toLowerCase()
   }
 
-  /** Grants writing `path`, and `path.<ext>` for each extension the caller may append. */
+  /**
+   * Grants writing `path`, and `path.<ext>` for each extension the caller may append. A name the save panel gave
+   * two of these extensions (the user typed one, the panel appended its own: `plan.mdj.ssp`) also grants it with
+   * the typed one alone (`plan.mdj`), which the caller writes instead.
+   */
   grantFile(path: string, extensions: readonly string[] = []): void {
+    const valid = extensions.filter((ext) => /^[a-z0-9]+$/i.test(ext))
     this.files.add(this.key(path))
-    for (const ext of extensions) if (/^[a-z0-9]+$/i.test(ext)) this.files.add(this.key(`${path}.${ext}`))
+    for (const ext of valid) this.files.add(this.key(`${path}.${ext}`))
+    const dot = path.lastIndexOf('.')
+    const typed = dot > 0 ? path.slice(0, dot) : ''
+    const typedExt = typed.slice(typed.lastIndexOf('.') + 1).toLowerCase()
+    if (typed.includes('.') && valid.some((e) => e.toLowerCase() === typedExt) && valid.some((e) => e.toLowerCase() === path.slice(dot + 1).toLowerCase())) {
+      this.files.add(this.key(typed))
+    }
   }
 
   /** Grants writing anywhere under `folder`. */
