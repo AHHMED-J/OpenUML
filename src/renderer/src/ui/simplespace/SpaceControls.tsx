@@ -47,6 +47,8 @@ export function SpaceControls(): React.JSX.Element {
             data-tip={marker ? 'Highlighter on: select text to highlight it. Escape or click here to stop' : 'Highlighter: select text to highlight it as you release'}
             aria-label={marker ? 'Highlighter on, stop' : 'Highlighter'}
             aria-pressed={marker !== null}
+            // Keeps the focus where it is: a text being edited stays open while the highlighter is on.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => uiStore.getState().setMarkerColor(marker ? null : MARK_COLORS[0] ?? '#ffe066')}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.5-5L16 4.5 19.5 8 9 18.5z" fill={marker ?? 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M14.5 6l3.5 3.5" stroke="currentColor" strokeWidth="1.8" /></svg>

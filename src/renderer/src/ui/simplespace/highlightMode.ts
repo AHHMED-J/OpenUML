@@ -54,7 +54,15 @@ export function installHighlighterMode(): void {
     if (!color) return
     highlightSelection(color)
   })
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && uiStore.getState().markerColor) uiStore.getState().setMarkerColor(null)
-  })
+  // Capture phase on the window: Escape leaves the mode and goes no further, so an open text edit stays open.
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Escape' || !uiStore.getState().markerColor) return
+      e.stopPropagation()
+      e.preventDefault()
+      uiStore.getState().setMarkerColor(null)
+    },
+    true
+  )
 }
