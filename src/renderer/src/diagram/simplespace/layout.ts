@@ -43,6 +43,12 @@ const BASE_PAD = 12
 const TEXT_PAD_SHARE = 0.03
 const TEXT_PAD_MIN = 3
 const TEXT_PAD_MAX = 10
+/**
+ * Lines are drawn centered on their em box, where the letters sit low: the top line's letters start about
+ * 18% of its height under its top, while the descenders of the bottom line reach its bottom. The text is
+ * lifted by half of that so the space over the first letters and under the last ones is the same.
+ */
+const INK_LIFT_SHARE = 0.09
 /** Without a text size of its own, a block's text may grow to this many times the default size to fill it. */
 const AUTO_TEXT_MAX_SCALE = 4
 const BASE_MIN = { width: 80, height: 44 }
@@ -127,6 +133,9 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
     const textRoom = box.top + box.height - textTop
     return { image, textTop, textRoom, room: Math.max(0, textRoom - textPadOf(box)) }
   }
+  /** How far the lines are lifted so the letters keep the same space to the top and the bottom. */
+  const inkLift = (c: { title: readonly string[]; body: readonly string[]; titleHeight: number; lineHeight: number }): number =>
+    (c.title.length > 0 ? c.titleHeight : c.body.length > 0 ? c.lineHeight : 0) * INK_LIFT_SHARE
   return nodeLayout<BlockData>(view, {
     minWidth: grownWidth,
     minHeight,
@@ -136,7 +145,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       const s = split(box)
       const c = content(box, s.room)
       const pad = textPadOf(box)
-      let y = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0)
+      let y = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0) - inkLift(c)
       const lines: TextLine[] = []
       const highlights: Array<{ rect: Rect; color: string }> = []
       // Marks follow the text as it is typed: the texts shown are the live ones, so the marks are moved from the stored text to them.
@@ -174,7 +183,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       if (!model) return []
       const s = split(box)
       const c = content(box, s.room)
-      const top = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0)
+      const top = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0) - inkLift(c)
       const pad = textPadOf(box)
       const left = box.left + pad
       const width = Math.max(0, box.width - pad * 2)

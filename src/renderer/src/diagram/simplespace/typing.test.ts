@@ -143,7 +143,23 @@ describe('a block grows while its text is typed', () => {
     const below = box.top + box.height - ((title?.box.top ?? 0) + (title?.box.height ?? 0))
     // The centered content includes the line reserved for the paragraph, so the title sits one line above the middle: Enter then needs no move.
     expect(below - above).toBeGreaterThan(0)
-    expect(below - above).toBeLessThanOrEqual(14)
+    expect(below - above).toBeLessThanOrEqual(14 + 2 * 0.09 * (title?.box.height ?? 0))
+  })
+
+  it('the lines are lifted so the first letters and the descenders of the last line keep the same space to the border', () => {
+    const t = setup(160, 90)
+    viewId = t.view._id
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', 'Hola')
+    setLiveText(viewId, 'body', 'pagaya\ngripy')
+    const box = t.layout()?.box as Rect
+    const lines = (t.layout()?.data as BlockData).lines
+    const first = lines[0]
+    const last = lines[lines.length - 1]
+    const above = (first?.box.top ?? 0) - box.top
+    const below = box.top + box.height - ((last?.box.top ?? 0) + (last?.box.height ?? 0))
+    // The letters of a line start about 18% of its height under its top; the descenders reach its bottom.
+    expect(Math.abs(above + 0.18 * (first?.box.height ?? 0) - below)).toBeLessThan(0.5)
   })
 
   it('the block grows downward only when the text no longer fits, and the text stays inside', () => {
