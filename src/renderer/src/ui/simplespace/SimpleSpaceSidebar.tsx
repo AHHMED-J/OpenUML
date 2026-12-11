@@ -10,7 +10,7 @@ import { UiIcon, ToolIcon } from '../icons'
 import { palettesFor, SIMPLESPACE } from '../toolbox/palettes'
 import { toolColor } from '../toolbox/toolColors'
 import { leaveSimpleSpace } from './useSimpleSpace'
-import { SPACE_SHORTCUTS } from './shortcuts'
+import { keyParts, SHORTCUT_GROUPS, SPACE_SHORTCUTS } from './shortcuts'
 import { runCommand } from '../app/commands'
 import { useSelectedViews } from '../properties/useSelection'
 import { Cmd } from '../menus/commandIds'
@@ -94,18 +94,45 @@ function Tools(): React.JSX.Element {
 }
 
 /** The keys of a space, folded away until asked for. */
+/** A key as pills: "Ctrl/Cmd+Enter" → [Ctrl/Cmd] + [Enter], "W A S D" → four pills, "Q / Esc" → [Q] / [Esc]. */
+function Keys({ keys }: { keys: string }): React.JSX.Element {
+  return (
+    <>
+      {keyParts(keys).map((part, i) =>
+        part.kind === 'key' ? (
+          <kbd key={i} className="space-kbd">
+            {part.text}
+          </kbd>
+        ) : (
+          <span key={i} className="space-kbd-sep">
+            {part.text}
+          </span>
+        )
+      )}
+    </>
+  )
+}
+
+/** The sheet of keys, in sections; each key in pills, its action beside it (or under it in a very narrow sidebar). */
 function Shortcuts(): React.JSX.Element {
   return (
     <details className="space-section space-shortcuts">
       <summary className="space-heading">Shortcuts</summary>
-      <dl>
-        {SPACE_SHORTCUTS.map((s) => (
-          <div key={`${s.context}:${s.keys}`}>
-            <dt>{s.keys}</dt>
-            <dd>{s.what}</dd>
-          </div>
-        ))}
-      </dl>
+      {SHORTCUT_GROUPS.map((group) => (
+        <section key={group} className="space-keys" aria-label={group}>
+          <h3 className="space-keys-title">{group}</h3>
+          <dl>
+            {SPACE_SHORTCUTS.filter((s) => s.group === group).map((s) => (
+              <div key={`${s.context}:${s.keys}`}>
+                <dt aria-label={s.keys}>
+                  <Keys keys={s.keys} />
+                </dt>
+                <dd>{s.what}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
     </details>
   )
 }

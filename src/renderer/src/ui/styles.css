@@ -2510,22 +2510,69 @@ button.space-crumb:hover {
 .space-shortcuts summary {
   cursor: pointer;
 }
-.space-shortcuts dl {
-  margin: 6px 0 0;
-  display: grid;
-  gap: 3px;
-  font-size: 12px;
+/* The sheet of keys: sections with small titles; each key in pills in a fixed column, its action wrapping beside it. */
+.space-shortcuts {
+  container-type: inline-size;
 }
-.space-shortcuts dl > div {
-  display: grid;
-  grid-template-columns: 84px 1fr;
-}
-.space-shortcuts dt {
+.space-keys-title {
+  margin: 10px 0 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--text-muted);
-  font-family: var(--font-mono, monospace);
 }
-.space-shortcuts dd {
+.space-keys dl {
   margin: 0;
+  display: grid;
+  gap: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.space-keys dl > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 3.5px 0;
+}
+.space-keys dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 2px;
+  min-width: 0;
+}
+.space-keys dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.space-kbd {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--text);
+  font: 500 11px/16px var(--font-mono, ui-monospace, monospace);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.space-kbd-sep {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+/* A very narrow sidebar: the key above its action. */
+@container (max-width: 200px) {
+  .space-keys dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
 }
 
 /* The top bar of a Simple Space: the selection's look, as icons with tips (no labels), on the same row as the levels
