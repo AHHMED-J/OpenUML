@@ -4,9 +4,9 @@
  * rest of the block enters it (`openTarget` = the block's inner diagram, see `navigation.ts`).
  */
 import { layoutOf, registerDiagramHooks } from '../editor/actions'
-import { freeAnchor, hangsOn, lineUnder, reconnectConnection, routeConnection } from './connections'
+import { createBranch, freeAnchor, hangsOn, isLine, lineUnder, reconnectConnection, routeConnection } from './connections'
 import { hitTestDiagram } from '../editor/hitTest'
-import type { EdgeView, Point } from '../../model'
+import { isKindOf, type EdgeView, type Point, type View } from '../../model'
 import { addPictureAt } from './picture'
 import { buildEdgeLayout } from '../layout/edges'
 import { registerEdgeNotation, registerNodeNotation } from '../render/registry'
@@ -21,6 +21,21 @@ export * from './flow'
 export function registerSimpleSpaceNotations(): void {
   registerSimpleSpaceQuickEdit()
   registerDiagramHooks('SimpleSpaceDiagram', {
+    // A new line from a line (a branch) or into a line: its tail hangs on the line, its head goes to the block.
+    createEdge(env, layout, tool, tailId, headId, _press, release) {
+      const repo = env.engine.repository
+      const kind = tool.kind
+      if (kind !== 'SimpleSpaceConnection' && kind !== 'SimpleSpaceArrow') return undefined
+      const tail = tailId ? (repo.get(tailId) as View | undefined) : undefined
+      if (tail && isLine(tail) && headId) {
+        const head = repo.get(headId) as View | undefined
+        return head && isKindOf(head.model, 'SimpleSpaceBlock') ? createBranch(env, tail as EdgeView, head, kind) : undefined
+      }
+      // From a block to a line: the branch hangs on that line, its head is the block.
+      const line = !headId && tail && isKindOf(tail.model, 'SimpleSpaceBlock') ? lineUnder(layout, release) : null
+      const lineView = line ? (repo.get(line) as View | undefined) : undefined
+      return lineView && isLine(lineView) ? createBranch(env, lineView as EdgeView, tail as View, kind) : undefined
+    },
     // A dropped line end lands on a block, or on a line (a branch of a T).
     pickReconnect(layout, p) {
       return hitTestDiagram(layout, p, { selected: new Set(), zoom: 1, nodesOnly: true })?.viewId ?? lineUnder(layout, p)

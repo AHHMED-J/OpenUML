@@ -82,6 +82,7 @@ import { releaseActiveEditor, setActiveEditor, setContextEdgeEnd, takeReveal, ty
 import { edgeEditAt, edgeSlotAt, endElementAt } from './edgeEnds'
 import { bandSelection, hitTestDiagram, type DiagramHit } from './hitTest'
 import { DragOverlay, SelectionOverlay, type DragPreview } from './Overlays'
+import { junctionOn } from '../simplespace/connections'
 import { HighlightOverlay } from './HighlightOverlay'
 import { applyQuickEdit } from './quickEditApply'
 import { endLiveText, freezeTextSize, setLiveText } from './liveText'
@@ -840,6 +841,15 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         const hooks = hooksFor(en.diagram)
         const pickedId = hooks?.pickEnd ? hooks.pickEnd(l, p, t) : null
         const target = hooks?.pickEnd ? (pickedId ? { viewId: pickedId } : null) : hitTestDiagram(l, p, { selected: new Set(), zoom: z, nodesOnly: true })
+        // A line tool pressed on a line starts a branch from it (the line is not selected or moved).
+        const lineId = !target && hooks?.pickReconnect ? hooks.pickReconnect(l, p) : null
+        const line = lineId ? l.edges.get(lineId) : undefined
+        const joinAt = line ? junctionOn(line.points, p) : null
+        if (lineId && joinAt) {
+          gesture.current = { type: 'create-edge', start: p, tool: t, tailId: lineId, from: joinAt, path: [p] }
+          setPreview({ kind: 'line', from: joinAt, to: p })
+          return
+        }
         if (!target && hooks?.freeEnds?.(t)) {
           // Line tools that may start on empty canvas (IDEF0 boundary arrows).
           gesture.current = { type: 'create-edge', start: p, tool: t, tailId: '', from: p, path: [p] }
@@ -994,10 +1004,26 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     }
   }
 
+  /** Where a branch would join the line under `p`, while a Line or Arrow tool is active (null on blocks and empty canvas). */
+  const joinPointAt = (l: DiagramLayout, p: Point, t: ToolSpec): Point | null => {
+    if (isNodeKind(t.kind)) return null
+    const hooks = live.current.env ? hooksFor(live.current.env.diagram) : undefined
+    if (!hooks?.pickReconnect) return null
+    if (hitTestDiagram(l, p, { selected: new Set(), zoom: live.current.zoom, nodesOnly: true })) return null
+    const id = hooks.pickReconnect(l, p)
+    const line = id ? l.edges.get(id) : undefined
+    return line ? junctionOn(line.points, p) : null
+  }
+
   const updateHoverCursor = (p: Point): void => {
     const { layout: l, selectedSet: sel, zoom: z, tool: t } = live.current
     if (!l) return
-    if (t) return setCursor('crosshair')
+    if (t) {
+      setCursor('crosshair')
+      const join = joinPointAt(l, p, t)
+      setPreview((prev) => (join ? { kind: 'snap', point: join } : prev?.kind === 'snap' ? null : prev))
+      return
+    }
     if (spaceDown.current) return setCursor('grab')
     const hit = hitTestDiagram(l, p, { selected: sel, zoom: z })
     let c = 'default'
@@ -1091,10 +1117,27 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         if (g.rect.width > 0 || g.rect.height > 0) scheduleLive({ kind: 'boxes', rects: [g.rect] })
         return
       }
-      case 'create-edge':
+      case 'create-edge': {
         g.path.push(p)
+        const line = g.tailId ? l.edges.get(g.tailId) : undefined
+        if (line) {
+          // A branch: its start stays on the line; over a block it goes straight to that block.
+          const block = hitTestDiagram(l, p, { selected: new Set(), zoom: live.current.zoom, nodesOnly: true })
+          const box = block ? l.nodes.get(block.viewId)?.box : undefined
+          if (box) {
+            const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+            const from = junctionOn(line.points, center) ?? g.from
+            const to = { x: from.x, y: from.y < box.top ? box.top : box.top + box.height }
+            setPreview({ kind: 'branch', from, to, target: box })
+            return
+          }
+          const from = junctionOn(line.points, p) ?? g.from
+          setPreview({ kind: 'line', from, to: p })
+          return
+        }
         setPreview({ kind: 'line', from: g.from, to: p })
         return
+      }
       case 'vertex': {
         if (!g.moved && Math.hypot(p.x - g.start.x, p.y - g.start.y) * live.current.zoom < DRAG_THRESHOLD) return
         g.moved = true

@@ -178,6 +178,8 @@ export type DragPreview =
   | { readonly kind: 'polyline'; readonly points: readonly Point[] }
   /** Where a dragged edge end snaps to (e.g. the slot an IDEF0 arrow end takes on a box side). */
   | { readonly kind: 'snap'; readonly point: Point }
+  /** A branch being drawn: from its join on a line to the block it goes to (`target`). */
+  | { readonly kind: 'branch'; readonly from: Point; readonly to: Point; readonly target: Rect }
 
 /** Drag feedback: skeleton boxes, rubber band, creation line, edited polyline. */
 export function DragOverlay({ preview, zoom }: { preview: DragPreview | null; zoom: number }): React.JSX.Element | null {
@@ -210,6 +212,15 @@ export function DragOverlay({ preview, zoom }: { preview: DragPreview | null; zo
           <line x1={fmt(preview.from.x)} y1={fmt(preview.from.y)} x2={fmt(preview.to.x)} y2={fmt(preview.to.y)} />
           <circle cx={fmt(preview.from.x)} cy={fmt(preview.from.y)} r={r} />
           <circle cx={fmt(preview.to.x)} cy={fmt(preview.to.y)} r={r} />
+        </g>
+      )
+    }
+    case 'branch': {
+      return (
+        <g pointerEvents="none">
+          <rect x={preview.target.left} y={preview.target.top} width={preview.target.width} height={preview.target.height} fill="none" stroke={ACCENT} strokeWidth={2 * px} strokeDasharray={`${6 * px} ${4 * px}`} rx={6 / zoom} />
+          <line x1={preview.from.x} y1={preview.from.y} x2={preview.to.x} y2={preview.to.y} stroke={ACCENT} strokeWidth={1.5 * px} strokeDasharray={`${5 * px} ${4 * px}`} />
+          <circle cx={fmt(preview.from.x)} cy={fmt(preview.from.y)} r={4 / zoom} fill={ACCENT} />
         </g>
       )
     }

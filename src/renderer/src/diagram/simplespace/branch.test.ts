@@ -9,7 +9,8 @@ import { readMdj, writeMdj } from '../../format/mdj'
 import { FixedWidthTextMeasurer } from '../core'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
 import { ensureNotations } from '../notations'
-import { dependsOn, lineUnder, mayHangOn } from './connections'
+import { dependsOn, junctionOn, lineUnder, mayHangOn } from './connections'
+import { hooksFor } from '../editor/actions'
 import { reconnectEnd } from '../editor/actions'
 import { canConnectSimpleSpace } from '../../model/factories-simplespace'
 import { deleteViews } from '../editor/actions'
@@ -175,5 +176,45 @@ describe('a branch of a T', () => {
     expect(lineUnder(layout, { x: 280, y: 400 })).toBeNull()
     expect(canConnectSimpleSpace(t.a, t.c)).toBe(true)
     expect(canConnectSimpleSpace(t.trunk, t.trunk)).toBe(false)
+  })
+
+  it('a line tool started on a line and released on a block makes a branch on that line', () => {
+    const t = tee()
+    const env = { engine: t.engine, diagram: t.diagram, measurer }
+    const layout = t.layout()
+    const made = hooksFor(t.diagram)?.createEdge?.(env, layout, { kind: 'SimpleSpaceConnection' } as never, t.trunk._id, t.c._id, { x: 280, y: 45 }, { x: 280, y: 245 })
+    expect(made).toBeTruthy()
+    const created = t.repository.get(made as string) as EdgeView
+    expect(created['tailAnchor']).toBe(`on:${t.trunk._id}`)
+    expect(created.head).toBe(t.c)
+    const start = t.layout().edges.get(created._id)?.points[0]
+    expect(start?.x).toBeCloseTo(280, 2)
+  })
+
+  it('a block tool released on a line makes a branch on that line', () => {
+    const t = tee()
+    const env = { engine: t.engine, diagram: t.diagram, measurer }
+    const d = t.block(200, 200)
+    const made = hooksFor(t.diagram)?.createEdge?.(env, t.layout(), { kind: 'SimpleSpaceArrow' } as never, d._id, null, { x: 280, y: 245 }, { x: 280, y: 45 })
+    expect(made).toBeTruthy()
+    const created = t.repository.get(made as string) as EdgeView
+    expect(created['tailAnchor']).toBe(`on:${t.trunk._id}`)
+    expect(created.head).toBe(d)
+  })
+
+  it('a block released on empty canvas makes no line', () => {
+    const t = tee()
+    const env = { engine: t.engine, diagram: t.diagram, measurer }
+    const d = t.block(200, 200)
+    const made = hooksFor(t.diagram)?.createEdge?.(env, t.layout(), { kind: 'SimpleSpaceConnection' } as never, d._id, null, { x: 280, y: 245 }, { x: 900, y: 900 })
+    expect(made).toBeUndefined()
+  })
+
+  it('the join point is on the line, at the column of the pointer, clamped to the line', () => {
+    const t = tee()
+    const line = t.layout().edges.get(t.trunk._id)?.points ?? []
+    expect(junctionOn(line, { x: 300, y: 80 })?.y).toBeCloseTo(45, 3)
+    expect(junctionOn(line, { x: 300, y: 80 })?.x).toBeCloseTo(300, 3)
+    expect(junctionOn(line, { x: 9000, y: 80 })?.x).toBeCloseTo(400, 3)
   })
 })

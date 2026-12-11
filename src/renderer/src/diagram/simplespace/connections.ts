@@ -10,6 +10,7 @@ import type { Rect } from '../core'
 import { withGeometry, layoutOf, type DiagramEnv } from '../editor/actions'
 import { routeEdgeView, type RoutedEdge } from '../layout/edges'
 import type { LayoutContext } from '../layout/types'
+import { createEdge } from '../../commands'
 
 const FIELD = { tail: 'tailAnchor', head: 'headAnchor' } as const
 
@@ -49,6 +50,26 @@ export function borderAnchor(box: Rect, p: Point): Point {
 function centerOf(block: View | null, ctx: LayoutContext): Point {
   const box = block ? ctx.nodeLayout(block._id)?.box : undefined
   return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: 0, y: 0 }
+}
+
+/** Whether a view is a Simple Space line. */
+export function isLine(view: View): boolean {
+  return isKindOf(view.model, 'SimpleSpaceConnection')
+}
+
+/**
+ * Creates a branch: a line from `block` whose tail hangs on `line`. The saved tail block is the line's own
+ * tail (what an older version reads); the head is `block`. One undo step.
+ */
+export function createBranch(env: DiagramEnv, line: EdgeView, block: View, kind: 'SimpleSpaceConnection' | 'SimpleSpaceArrow'): string | null {
+  const fallback = line.tail as View | null
+  if (!fallback || !env.engine.repository.get(line._id)) return null
+  const plan = withGeometry(env, kind === 'SimpleSpaceArrow' ? 'Create Arrow' : 'Create Line', () => {
+    const created = createEdge(env.engine, { kind, diagram: env.diagram, tail: fallback, head: block })
+    if (created.view) env.engine.transact('Hang Branch', (b) => b.set(created.view as View, FIELD.tail, `on:${line._id}`))
+    return created
+  })
+  return plan.view?._id ?? null
 }
 
 /** Distance from `p` to the segment a–b. */
@@ -153,6 +174,11 @@ export function freeAnchor(p: Point): string {
  */
 export function mayHangOn(edge: EdgeView, parent: EdgeView, ctx: Pick<LayoutContext, 'repository'>): boolean {
   return parent._id !== edge._id && !dependsOn(parent, edge._id, ctx)
+}
+
+/** Where a branch joins a line: the point of the line at the column (or row) of `at`, clamped to the line's extent. */
+export function junctionOn(line: readonly Point[], at: Point): Point | null {
+  return meetPoint(line, at)
 }
 
 /** The point of a line's route at the column (or row) of `x` (or `y`), clamped to the line's extent: where a branch meets it. */
