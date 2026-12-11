@@ -42,6 +42,13 @@ export function registerSimpleSpaceNotations(): void {
     pickReconnect(layout, p) {
       return hitTestDiagram(layout, p, { selected: new Set(), zoom: 1, nodesOnly: true })?.viewId ?? lineUnder(layout, p)
     },
+    // Dragging a branch's end off every line and block frees it: it stays a line from where it was released.
+    detachEnd(env, edgeId, end, at) {
+      const edge = env.engine.repository.get(edgeId) as EdgeView | undefined
+      if (!edge || end !== 'tail' || hangsOn(edge) === null) return false
+      env.engine.transact('Detach Branch', (b) => b.set(edge, 'tailAnchor', freeAnchor(at)))
+      return true
+    },
     // Deleting a line frees the branches hanging on it: each stays a line from the point it starts at.
     deleteViews(env, views) {
       const gone = new Set(views.map((v) => v._id))

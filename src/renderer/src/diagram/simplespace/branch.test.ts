@@ -9,7 +9,7 @@ import { readMdj, writeMdj } from '../../format/mdj'
 import { FixedWidthTextMeasurer } from '../core'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
 import { ensureNotations } from '../notations'
-import { dependsOn, junctionOn, lineUnder, mayHangOn } from './connections'
+import { dependsOn, hangsOn, junctionOn, lineUnder, mayHangOn } from './connections'
 import { hooksFor } from '../editor/actions'
 import { reconnectEnd } from '../editor/actions'
 import { canConnectSimpleSpace } from '../../model/factories-simplespace'
@@ -96,6 +96,15 @@ describe('a branch of a T', () => {
     expect(start(t)?.x).toBeCloseTo(280, 3)
     expect(start(t)?.y).toBeCloseTo(45, 3)
     expect(end(t)?.x).toBeCloseTo(280, 3)
+  })
+
+  it('a branch dragged off its line is detached: it stays a free line from the release point', () => {
+    const t = tee()
+    const env = { engine: t.engine, diagram: t.diagram, measurer }
+    expect(hooksFor(t.diagram)?.detachEnd?.(env, t.branch._id, 'tail', { x: 300, y: 150 })).toBe(true)
+    expect(start(t)?.x).toBeCloseTo(300, 2)
+    expect(start(t)?.y).toBeCloseTo(150, 2)
+    expect(hangsOn(t.branch)).toBeNull()
   })
 
   it('refuses a cycle: a line cannot hang on a branch of itself', () => {

@@ -84,6 +84,8 @@ export interface DiagramHooks {
   deleteViews?(env: DiagramEnv, views: readonly View[]): View[]
   /** Reconnects an edge end (`at`: where it was released); `undefined` = use the default. */
   reconnect?(env: DiagramEnv, edge: EdgeView, end: 'tail' | 'head', view: View, at: Point | undefined): boolean | undefined
+  /** An edge end dragged onto empty canvas (no block, no line): `true` when the hook detached it at `at`. */
+  detachEnd?(env: DiagramEnv, edgeId: string, end: 'tail' | 'head', at: Point): boolean
   /**
    * Creates an edge from a line gesture whose ends may be null (empty canvas); `undefined` = use the
    * default. `path` is the pointer trail of the gesture from `press` to `release`.

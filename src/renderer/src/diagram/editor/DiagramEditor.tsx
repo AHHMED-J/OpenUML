@@ -1311,6 +1311,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         if (g.end) {
           const targetId = reconnectTarget(en, l, p, live.current.zoom)
           if (targetId) reconnectEnd(en, g.edgeId, g.end, targetId, p, notify)
+          else hooksFor(en.diagram)?.detachEnd?.(en, g.edgeId, g.end, p)
           return
         }
         setEdgeVertices(en, g.edgeId, g.points)
