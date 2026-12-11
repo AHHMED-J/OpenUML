@@ -45,6 +45,7 @@ export function SvgText({ line, color }: { line: TextLine; color: string }): Rea
       textAnchor={ANCHOR[line.align]}
       fill={color}
       xmlSpace="preserve"
+      {...(line.source ? { 'data-text-field': line.source.field, 'data-text-start': line.source.start } : {})}
       {...(line.underline ? { textDecoration: 'underline' } : {})}
       {...fontAttrs(line.font)}
     >

@@ -69,6 +69,8 @@ export interface TextLine {
   readonly font: Font
   readonly align: 'left' | 'center' | 'right'
   readonly underline?: boolean
+  /** Where the text comes from: the field and the offset of its first character (so an editor can place its caret on it). */
+  readonly source?: { readonly field: 'name' | 'body'; readonly start: number }
 }
 
 export interface NodeLayout<D = unknown> {

@@ -2697,3 +2697,22 @@ button.space-crumb:hover {
   background: var(--accent, #4f99ff);
   color: #fff;
 }
+
+/* In-place text drawn by the diagram: the field keeps the typing, and the caret and selection are drawn from the text. */
+.ou-quick-edit--drawn::selection {
+  background: transparent;
+}
+.ou-quick-caret {
+  width: 1.5px;
+  pointer-events: none;
+  animation: ou-quick-caret-blink 1s step-end infinite;
+}
+.ou-quick-selection {
+  background: rgba(79, 153, 255, 0.35);
+  pointer-events: none;
+}
+@keyframes ou-quick-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}

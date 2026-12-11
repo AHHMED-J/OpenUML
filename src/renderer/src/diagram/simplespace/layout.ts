@@ -152,7 +152,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
           const at = source.indexOf(text, cursor)
           const start = at >= 0 ? at : cursor
           cursor = start + text.length
-          lines.push({ text, font, align: 'center', box: { left: box.left + pad, top: y, width: rowWidth, height: h } })
+          lines.push({ text, font, align: 'center', box: { left: box.left + pad, top: y, width: rowWidth, height: h }, source: { field, start } })
           const x0 = box.left + pad + (rowWidth - ctx.measurer.measure(text, font).width) / 2
           for (const m of marksOf(marks, field)) {
             const a = Math.max(m.start, start)
