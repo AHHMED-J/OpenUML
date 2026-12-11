@@ -156,7 +156,8 @@ function parseManifest(bytes: Uint8Array | undefined): Manifest {
   return { formatVersion: m.formatVersion, images: m.images }
 }
 
-const keepImage = async (dataUrl: string, ext: EncodedImage['ext']): Promise<EncodedImage> => ({ bytes: decodeBase64(dataUrl.slice(dataUrl.indexOf(',') + 1)), ext })
+/** The picture as it is: its bytes from the data URL, with its own type. */
+export const keepImage = async (dataUrl: string, ext: EncodedImage['ext']): Promise<EncodedImage> => ({ bytes: decodeBase64(dataUrl.slice(dataUrl.indexOf(',') + 1)), ext })
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource)

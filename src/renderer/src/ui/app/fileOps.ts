@@ -5,6 +5,7 @@
 import runtime from 'virtual:openuml-viewer'
 import { diagramToPdfPage, diagramToPngBase64, diagramToSvg } from '../../export'
 import { getTextMeasurer, isSimpleSpaceDiagram, type CanvasMode } from '../../diagram'
+import { encodeWebp } from '../../format/imageWebp'
 import {
   base64Of,
   CorruptFileError,
@@ -195,7 +196,7 @@ async function writeProject(path: string): Promise<void> {
   const { engine } = ps()
   const point = engine.savePoint
   const text = ps().serializeProject()
-  if (isSimpleSpacePath(path)) await requireBridge().writeBinaryFile(path, base64Of(await packSimpleSpace(text)))
+  if (isSimpleSpacePath(path)) await requireBridge().writeBinaryFile(path, base64Of(await packSimpleSpace(text, encodeWebp)))
   else await requireBridge().writeTextFile(path, text)
   // The project was replaced (new/open) while writing: the open one was not saved.
   if (ps().engine !== engine) return
