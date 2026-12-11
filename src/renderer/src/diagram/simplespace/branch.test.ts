@@ -15,7 +15,6 @@ import { reconnectEnd } from '../editor/actions'
 import { canConnectSimpleSpace } from '../../model/factories-simplespace'
 import { deleteViews } from '../editor/actions'
 
-const EPS = 1e-6
 const measurer = new FixedWidthTextMeasurer()
 
 function setup() {
@@ -63,10 +62,12 @@ describe('a branch of a T', () => {
   it('leaves the line for the outline of A when its block is far to the left', () => {
     const t = tee()
     t.engine.transact('move c', (bl) => bl.set(t.c, 'left', -600))
-    // A spans x 0..160, y 0..90: the branch starts on A's border, not on the line.
+    // A spans x 0..160, y 0..90: the branch starts at the middle of A's left side, not on the line or a corner.
     expect(start(t)?.x).toBeCloseTo(0, 3)
-    expect(start(t)?.y).toBeGreaterThanOrEqual(-EPS)
-    expect(start(t)?.y).toBeLessThanOrEqual(90 + EPS)
+    expect(start(t)?.y).toBeCloseTo(45, 3)
+    // It ends at the middle of C's right side (C spans x -600..-440, y 200..290): never on a corner.
+    expect(end(t)?.x).toBeCloseTo(-440, 3)
+    expect(end(t)?.y).toBeCloseTo(245, 3)
   })
 
   it('leaves the line for the outline of B when its block is far to the right', () => {

@@ -226,6 +226,30 @@ function nearestEndOf(line: EdgeView, block: View, ctx: LayoutContext): View | n
   return best
 }
 
+/** The middle of the side of `box` that faces `toward`, as a saved anchor (fractions of the box). */
+function sideFacing(box: Rect, toward: Point): string {
+  const dx = toward.x - (box.left + box.width / 2)
+  const dy = toward.y - (box.top + box.height / 2)
+  if (Math.abs(dx) * box.height >= Math.abs(dy) * box.width) return dx >= 0 ? '1,0.5' : '0,0.5'
+  return dy >= 0 ? '0.5,1' : '0.5,0'
+}
+
+/**
+ * A branch off its line, routed as an ordinary connection from the line's end block to its own block. Both ends sit on
+ * the middle of the side that faces the other block, so the connection never ends on a corner.
+ */
+function contourOf(edge: EdgeView, nearest: View, ctx: LayoutContext): EdgeView {
+  const nearBox = ctx.nodeLayout(nearest._id)?.box
+  const headBox = edge.head ? ctx.nodeLayout(edge.head._id)?.box : undefined
+  if (!nearBox || !headBox || !edge.head) return { ...edge, tail: nearest }
+  return {
+    ...edge,
+    tail: nearest,
+    tailAnchor: sideFacing(nearBox, centerOf(edge.head, ctx)),
+    headAnchor: sideFacing(headBox, centerOf(nearest, ctx))
+  }
+}
+
 export function routeConnection(edge: EdgeView, ctx: LayoutContext, depth = 0): RoutedEdge {
   // A branch of a T: its start is where its block's column (or row) meets the line it hangs on, while that column
   // is within the line. Off the line, the branch is an ordinary connection from the line's end nearest its block.
@@ -235,7 +259,7 @@ export function routeConnection(edge: EdgeView, ctx: LayoutContext, depth = 0): 
   const column = centerOf(edge.head, ctx)
   const junction = parentLine && inSpan(parentLine, column) ? meetPoint(parentLine, column) : null
   const nearest = parent && parentLine && !junction ? nearestEndOf(parent, edge.head as View, ctx) : null
-  const subject: EdgeView = nearest ? { ...edge, tail: nearest } : edge
+  const subject: EdgeView = nearest ? contourOf(edge, nearest, ctx) : edge
   const routed = routeEdgeView(subject, ctx)
   const points = [...routed.points]
   if (points.length < 2) return routed
