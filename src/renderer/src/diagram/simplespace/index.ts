@@ -27,9 +27,11 @@ export function registerSimpleSpaceNotations(): void {
       const kind = tool.kind
       if (kind !== 'SimpleSpaceConnection' && kind !== 'SimpleSpaceArrow') return undefined
       const tail = tailId ? (repo.get(tailId) as View | undefined) : undefined
-      if (tail && isLine(tail) && headId) {
-        const head = repo.get(headId) as View | undefined
-        return head && isKindOf(head.model, 'SimpleSpaceBlock') ? createBranch(env, tail as EdgeView, head, kind) : undefined
+      // A branch started on a line and released on empty canvas is refused here (the default path would
+      // otherwise start a free line from the line's own block).
+      if (tail && isLine(tail)) {
+        const head = headId ? (repo.get(headId) as View | undefined) : undefined
+        return head && isKindOf(head.model, 'SimpleSpaceBlock') ? createBranch(env, tail as EdgeView, head, kind) : null
       }
       // From a block to a line: the branch hangs on that line, its head is the block.
       const line = !headId && tail && isKindOf(tail.model, 'SimpleSpaceBlock') ? lineUnder(layout, release) : null

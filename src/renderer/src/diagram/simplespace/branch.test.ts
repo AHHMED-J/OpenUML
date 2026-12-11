@@ -217,4 +217,13 @@ describe('a branch of a T', () => {
     expect(junctionOn(line, { x: 300, y: 80 })?.x).toBeCloseTo(300, 3)
     expect(junctionOn(line, { x: 9000, y: 80 })?.x).toBeCloseTo(400, 3)
   })
+
+  it('a branch started on a line and released on empty canvas makes nothing (no free line from the block)', () => {
+    const t = tee()
+    const env = { engine: t.engine, diagram: t.diagram, measurer }
+    const before = t.repository.get(t.trunk._id) ? [...t.diagram.ownedViews].length : 0
+    const made = hooksFor(t.diagram)?.createEdge?.(env, t.layout(), { kind: 'SimpleSpaceConnection' } as never, t.trunk._id, null, { x: 280, y: 45 }, { x: 900, y: 900 })
+    expect(made).toBeNull()
+    expect([...t.diagram.ownedViews].length).toBe(before)
+  })
 })
