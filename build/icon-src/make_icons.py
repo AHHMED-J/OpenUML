@@ -190,11 +190,37 @@ def head_picture(size: int, layers) -> Image.Image:
     return head
 
 
+def head_icon(size: int, layers) -> Image.Image:
+    """The .ssp icon: the head alone, no sheet and no box. It is cropped to its own silhouette with a small margin,
+    so it fills the canvas; at small sizes the ink is thickened, and a thin light edge outside the silhouette keeps
+    a dark head readable on dark Finder and Explorer backgrounds (the edge is a glow, not a frame)."""
+    full = head_picture(1024, layers)
+    alpha = full.getchannel('A').point(lambda v: 255 if v > 8 else 0)
+    left, top, right, bottom = alpha.getbbox()
+    side = max(right - left, bottom - top)
+    margin = round(side * 0.03)
+    cx, cy = (left + right) / 2, (top + bottom) / 2
+    square = (round(cx - side / 2 - margin), round(cy - side / 2 - margin), round(cx + side / 2 + margin), round(cy + side / 2 + margin))
+    head = full.crop(square).resize((size, size), Image.LANCZOS)
+    ink = np.asarray(head.getchannel('A')).astype(np.float32) / 255
+    if size <= 48:
+        ink = ink ** 0.55  # thicker strokes where the stippling would average to grey
+    head.putalpha(Image.fromarray((ink * 255).round().astype(np.uint8)))
+    radius = max(1, round(size * 0.012))
+    edge = head.getchannel('A').filter(ImageFilter.MaxFilter(2 * radius + 1))
+    glow = Image.new('RGBA', (size, size), (246, 244, 236, 0))
+    glow.putalpha(edge.point(lambda v: round(v * 0.9)))
+    out = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    out.alpha_composite(glow)
+    out.alpha_composite(head)
+    return out
+
+
 def simplespace_document_icon(size: int, layers, variant: str) -> Image.Image:
     """The .ssp document icon. `page`: a sheet with a folded corner (cool grey, to tell it from .mdj's cream
-    sheet) and the head centered on it. `head`: the head alone, large, on no sheet."""
+    sheet) and the head centered on it. `head`: the head alone (the chosen one), see head_icon."""
     if variant == 'head':
-        return head_picture(size, layers).resize((size, size), Image.LANCZOS)
+        return head_icon(size, layers)
     big = size * SS
     page = Image.new('RGBA', (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(page)
@@ -261,7 +287,7 @@ def simplespace_main(work: Path | None) -> None:
     print('simplespace icons written to', BUILD)
 
 
-CHOSEN = 'page'  # set after comparing the two variants at 16 and 32 px
+CHOSEN = 'head'  # the head alone, as chosen by the user (no sheet)
 
 
 if __name__ == '__main__':
