@@ -207,11 +207,12 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       } else if (title === '') {
         // No title and no paragraph yet: Enter on the (empty) title moves on to the paragraph, in the same place.
         const first = regions[0]
-        if (first) regions.push({ box: first.box, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: bFont, multiline: true, inPlace, lineHeight })
+        if (first) regions.push({ box: first.box, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: bFont, multiline: true, inPlace, lineHeight })
       } else if (titleRows > 0) {
-        // A title without a paragraph: one empty line under it, where the paragraph is written (no layout change).
+        // A title without a drawn paragraph: one line under it, where the paragraph is written (no layout change). The
+        // paragraph may be there but cut (no room for it): the field still holds all of it, so typing never replaces it.
         const bodyTop = top + titleRows * titleHeight + c.gap
-        regions.push({ box: { left, top: bodyTop, width, height: lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: '', font: bFont, multiline: true, inPlace, lineHeight })
+        regions.push({ box: { left, top: bodyTop, width, height: lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: bFont, multiline: true, inPlace, lineHeight })
       }
       return regions
     }

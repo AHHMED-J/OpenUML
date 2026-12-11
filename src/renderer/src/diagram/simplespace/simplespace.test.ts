@@ -236,6 +236,20 @@ describe('pictures in blocks', () => {
     }
   })
 
+  it('a paragraph cut for room is still all in its editing field (typing never replaces what is not drawn)', () => {
+    const t = setup()
+    const v = t.block(t.diagram, 0, 0) as NodeView
+    const body = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ')
+    t.engine.transact('Picture', (b) => {
+      b.set(v.model as Elem, 'image', PNG)
+      b.set(v.model as Elem, 'name', 'Cat')
+      b.set(v.model as Elem, 'body', body)
+    })
+    const node = computeDiagramLayout(t.diagram, t.repository, new FixedWidthTextMeasurer()).nodes.get(v._id)!
+    const field = node.regions.find((r) => r.target.kind === 'field')
+    expect(field?.text).toBe(body)
+  })
+
   it('ignores a value that is not a picture and keeps a valid one in the file', () => {
     const t = setup()
     const v = t.block(t.diagram, 0, 0) as NodeView
