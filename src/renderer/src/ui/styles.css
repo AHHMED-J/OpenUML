@@ -2608,3 +2608,24 @@ button.space-crumb:hover {
 .space-zoom-block .button {
   width: 100%;
 }
+
+/* A locked tool (double click): a small lock at the right of its button. */
+.tool-item {
+  position: relative;
+}
+
+.tool-lock {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  opacity: 0.85;
+}
+
+.tool-lock svg {
+  width: 100%;
+  height: 100%;
+}

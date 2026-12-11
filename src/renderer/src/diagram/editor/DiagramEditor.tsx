@@ -96,6 +96,8 @@ export interface DiagramEditorProps {
   readonly tool: ToolSelection
   /** Called after the tool created something (the UI decides whether to revert to Select). */
   readonly onToolUsed: () => void
+  /** Called when a click on an existing block leaves a node tool (it selects the block instead). */
+  readonly onToolExit?: () => void
   /** 0.1..3.0 */
   readonly zoom: number
   readonly onZoomChange: (zoom: number) => void
@@ -235,7 +237,7 @@ function edgeMidBox(points: readonly Point[]): Rect {
 }
 
 export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
-  const { diagramId, tool, onToolUsed, zoom: targetZoom, onZoomChange, showGrid, snapToGrid, onNotify, defaultFontSize } = props
+  const { diagramId, tool, onToolUsed, onToolExit, zoom: targetZoom, onZoomChange, showGrid, snapToGrid, onNotify, defaultFontSize } = props
   const baseGrid = sanitizeGridSize(props.gridSize ?? GRID.size)
   /** The zoom drawn: follows `targetZoom` with a short transition (see the zoom effect below). */
   const [zoom, setShownZoom] = useState(targetZoom)
@@ -822,6 +824,12 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
     if (t) {
       if (isNodeKind(t.kind)) {
+        // A click on an existing block selects it and leaves a node tool (even a locked one): new blocks go on empty canvas only.
+        if (hit?.kind === 'node') {
+          onToolExit?.()
+          setSelection([hit.viewId])
+          return
+        }
         const start = { x: snapValue(p.x), y: snapValue(p.y) }
         gesture.current = { type: 'create-node', start, kind: t.kind, rect: { left: start.x, top: start.y, width: 0, height: 0 } }
       } else if (t.freeEnd === 'tail') {

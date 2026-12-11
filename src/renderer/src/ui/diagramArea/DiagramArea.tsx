@@ -169,6 +169,7 @@ export function DiagramArea(): React.JSX.Element {
               tool={reader ? null : tool}
               readOnly={reader}
               onToolUsed={() => uiStore.getState().toolUsed()}
+              onToolExit={() => uiStore.getState().setTool(null)}
               zoom={zoom}
               onZoomChange={(z) => uiStore.getState().setZoom(activeId, z)}
               // Zoomed far out the grid is only noise.

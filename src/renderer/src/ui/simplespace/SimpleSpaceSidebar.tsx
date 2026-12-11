@@ -78,6 +78,11 @@ function Tools(): React.JSX.Element {
                 <ToolIcon kind={item.kind} />
               </span>
               <span className="tool-label">{item.label}</span>
+              {active && locked ? (
+                <span className="tool-lock" aria-label="Locked: click empty canvas to keep creating, click a block or Select to leave">
+                  <UiIcon name="lock" />
+                </span>
+              ) : null}
             </button>
           )
         })}
