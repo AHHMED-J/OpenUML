@@ -6,6 +6,7 @@
 import type React from 'react'
 import { setFields, setFieldsOfAll } from '../../commands'
 import { FONT_SIZES, MAX_SPACE_IMAGE_BYTES, spaceImageOf } from '../../diagram'
+import { DEFAULT_FONT } from '../../diagram/core'
 import { innerDiagramOf, isKindOf, type Elem, type Font, type View } from '../../model'
 import { projectStore } from '../../store'
 import { reportError } from '../app/commands'
@@ -138,7 +139,8 @@ function Look({ views }: { views: readonly View[] }): React.JSX.Element {
               {size === null ? <option value="">—</option> : null}
               {[...new Set([...FONT_SIZES, ...(size === null ? [] : [size])])].sort((a, b) => a - b).map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {/* The default size is the automatic one: the text grows to fill the block. */}
+                  {s === DEFAULT_FONT.size ? `${s} (Auto)` : s}
                 </option>
               ))}
             </select>
