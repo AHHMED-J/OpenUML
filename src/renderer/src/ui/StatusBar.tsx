@@ -2,6 +2,7 @@
  * Status bar: breadcrumb of the selected element (of the open diagram when the tab row is hidden and
  * nothing is selected), selection info, zoom (click for presets).
  */
+import { percentText } from './simplespace/SpaceControls'
 import type React from 'react'
 import { Idef0CommandIds } from '../diagram'
 import { typeDisplayName, type Elem } from '../model'
@@ -29,6 +30,7 @@ export function StatusBar(): React.JSX.Element {
   const pending = useProjectStore((s) => (s.version >= 0 ? idef0PendingCount() : 0))
   const locked = useUiStore((s) => s.toolLocked)
   const update = useUiStore((s) => s.update)
+  const updateProgress = useUiStore((s) => s.updateProgress)
   const single = models.length === 1 ? (models[0] as Elem) : null
   // Without the tab row (Compact mode, one diagram), the path names the diagram when nothing is selected.
   const tabRow = useTabRowShown()
@@ -63,10 +65,20 @@ export function StatusBar(): React.JSX.Element {
       {update ? (
         <button
           className="status-item status-button status-update"
-          title={`OpenUML ${update.version} is available: click to download it`}
+          title={
+            updateProgress?.phase === 'downloading'
+              ? `Downloading OpenUML ${update.version}`
+              : updateProgress?.phase === 'ready'
+                ? `OpenUML ${update.version} will be installed when you close OpenUML: click for options`
+                : `OpenUML ${update.version} is available: click to ${update.canInstall ? 'download and install' : 'download'} it`
+          }
           onClick={() => void offerUpdate()}
         >
-          Update {update.version}
+          {updateProgress?.phase === 'downloading'
+            ? `Downloading ${update.version} ${updateProgress.percent}%`
+            : updateProgress?.phase === 'ready'
+              ? `Update ${update.version} ready`
+              : `Update ${update.version}`}
         </button>
       ) : null}
       {pending > 0 ? (
@@ -94,13 +106,13 @@ export function StatusBar(): React.JSX.Element {
         <button
           className="status-item status-button"
           title="Zoom presets"
-          aria-label={`Zoom ${Math.round(zoom * 100)}%`}
+          aria-label={`Zoom ${percentText(zoom * 100)}%`}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             uiStore.getState().openContextMenu({ x: r.left, y: r.top - 8 - 6 * 26, menu: 'zoom' })
           }}
         >
-          {Math.round(zoom * 100)}%
+          {percentText(zoom * 100)}%
         </button>
       ) : null}
     </footer>

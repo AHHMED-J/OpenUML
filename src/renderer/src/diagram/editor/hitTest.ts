@@ -28,9 +28,9 @@ export type DiagramHit =
   | { readonly kind: 'edge'; readonly viewId: string }
   | { readonly kind: 'node'; readonly viewId: string; readonly region: EditRegion | null }
 
-/** Edge hit tolerance in diagram units: 5 units, but at least ~4 screen px when zoomed out. */
+/** Edge hit tolerance in diagram units: 5 units (5 screen px when zoomed in), but at least ~4 screen px when zoomed out. */
 function edgeTolerance(zoom: number): number {
-  return Math.max(HIT_TOLERANCE, 4 / zoom)
+  return Math.max(Math.min(HIT_TOLERANCE, 5 / zoom), 4 / zoom)
 }
 
 function regionAt(regions: readonly EditRegion[], p: Point): EditRegion | null {

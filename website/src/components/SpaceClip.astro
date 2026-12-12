@@ -1,0 +1,70 @@
+---
+/**
+ * A short, silent clip of Simple Space recorded in the app: a looping video (WebM, then MP4) that plays
+ * only while it is on screen, with its last frame as the poster. With reduced motion, or without
+ * JavaScript, it does not play by itself: it keeps its controls. Browsers without <video> get the GIF.
+ * Files live in public/simple-space/<name>-<lang>.{webm,mp4,gif,png}.
+ */
+interface Props {
+  name: string
+  lang: 'en' | 'es'
+  /** What the clip shows (the video's label and the GIF's alt text). */
+  alt: string
+  caption?: string
+}
+const { name, lang, alt, caption } = Astro.props
+const base = `/simple-space/${name}-${lang}`
+---
+
+<figure class="space-clip not-content">
+  <video class="space-clip-video" controls muted loop playsinline preload="none" poster={`${base}.png`} aria-label={alt}>
+    <source src={`${base}.webm`} type="video/webm" />
+    <source src={`${base}.mp4`} type="video/mp4" />
+    <img src={`${base}.gif`} alt={alt} loading="lazy" />
+  </video>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<script>
+  // Plays each clip while it is on screen, unless the visitor asked for reduced motion.
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const videos = [...document.querySelectorAll<HTMLVideoElement>('.space-clip-video')]
+  if (!reduce.matches && 'IntersectionObserver' in window) {
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const v = e.target as HTMLVideoElement
+          if (e.isIntersecting) void v.play().catch(() => (v.controls = true))
+          else v.pause()
+        }
+      },
+      { threshold: 0.4 }
+    )
+    for (const v of videos) {
+      v.controls = false
+      v.preload = 'metadata'
+      seen.observe(v)
+    }
+  }
+</script>
+
+<style>
+  .space-clip {
+    margin: 1rem 0 0;
+  }
+  .space-clip-video,
+  .space-clip img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    background: var(--sl-color-gray-6);
+  }
+  .space-clip figcaption {
+    margin-top: 0.4rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+</style>

@@ -11,6 +11,8 @@
  *   owners of the originals; it is refused when one of them no longer exists. The pasted views are
  *   centered on a target point and become the selection. A payload without `models` (written by
  *   an older version) pastes views of the same elements, as before.
+ * - A Simple Space block is copied with its inside (its inner diagram, nested blocks and lines, to
+ *   any depth), so every pasted copy is a space of its own that can be entered and edited apart.
  * - Duplicate is a paste of the selection, offset from the originals.
  *
  * The payload is JSON text so it can travel through the system clipboard.
@@ -252,6 +254,24 @@ function jsonBounds(roots: readonly JsonObject[]): Rect | null {
   return unionRects(boxes)
 }
 
+/** View fields that name another view by ID in a string (a Simple Space branch hangs on a line: `on:<line view id>`). */
+const ANCHOR_FIELDS = ['tailAnchor', 'headAnchor'] as const
+const ON_VIEW = /^on:(.+)$/
+
+/** Points the anchors of pasted views at the pasted copies of the views they name (IDs in `mapping`). */
+function remapAnchorIds(roots: readonly JsonObject[], mapping: ReadonlyMap<string, string>): void {
+  roots.forEach((r) =>
+    visitJson(r, (o) => {
+      for (const field of ANCHOR_FIELDS) {
+        const v = o[field]
+        const id = typeof v === 'string' ? ON_VIEW.exec(v)?.[1] : undefined
+        const copy = id === undefined ? undefined : mapping.get(id)
+        if (copy !== undefined) o[field] = `on:${copy}`
+      }
+    })
+  )
+}
+
 function readAll(repo: Repository, roots: readonly JsonObject[]): Elem[] {
   const reader = new ElementReader({ generateId: () => repo.generateId() })
   const elements = roots.map((r) => reader.read(r)).filter((e): e is Elem => e !== null)
@@ -315,6 +335,7 @@ export function pasteViews(
   // Models and views are remapped together, so the new views show the new elements.
   const { roots, ids: mapping } = remapTreeIds([...models.map((m) => m.json), ...payload.views], () => repo.generateId())
   const viewRoots = roots.slice(models.length)
+  remapAnchorIds(roots, mapping)
   const b = payload.bounds
   const offset = options.offset ?? { x: 20, y: 20 }
   const dx = center && b ? Math.round(center.x - (b.left + b.width / 2)) : offset.x
@@ -347,12 +368,22 @@ function isRelationshipType(type: unknown): boolean {
   return typeof type === 'string' && (isSubtype(type, 'DirectedRelationship') || isSubtype(type, 'UndirectedRelationship'))
 }
 
-/** Removes owned relationships and diagrams from a model subtree JSON (they are not copied). */
+/**
+ * Diagrams that are part of what they show and are copied with it: the inside of a Simple Space block
+ * (each copy of a block can be entered and edited on its own).
+ */
+const COPIED_DIAGRAMS = new Set(['SimpleSpaceDiagram'])
+
+function isStrippedDiagram(type: Json | undefined): boolean {
+  return typeof type === 'string' && isSubtype(type, 'Diagram') && !COPIED_DIAGRAMS.has(type)
+}
+
+/** Removes owned relationships and diagrams from a model subtree JSON (they are not copied), except the diagrams in `COPIED_DIAGRAMS`. */
 function stripOwned(json: JsonObject): void {
   visitJson(json, (o) => {
     const owned = o['ownedElements']
     if (Array.isArray(owned)) {
-      const kept = owned.filter((e) => !(isJsonObject(e) && (isRelationshipType(e['_type']) || (typeof e['_type'] === 'string' && isSubtype(e['_type'], 'Diagram')))))
+      const kept = owned.filter((e) => !(isJsonObject(e) && (isRelationshipType(e['_type']) || isStrippedDiagram(e['_type']))))
       if (kept.length > 0) o['ownedElements'] = kept
       else delete o['ownedElements']
     }

@@ -39,6 +39,7 @@ const OVERVIEW = 'UMLInteractionOverviewDiagram'
 const INFOFLOW = 'UMLInformationFlowDiagram'
 const IDEF0 = 'IDEF0Diagram'
 const RAD = 'RADDiagram'
+export const SIMPLESPACE = 'SimpleSpaceDiagram'
 
 const node = (id: string, label: string, kind: NodeKind, gesture: 'rect' | 'point' = 'rect'): PaletteItem => ({
   id,
@@ -382,6 +383,19 @@ export const PALETTES: readonly PaletteGroup[] = [
     ]
   },
   {
+    id: 'simplespace',
+    title: 'Simple Space',
+    diagramTypes: [SIMPLESPACE],
+    autoExpand: [SIMPLESPACE],
+    items: [
+      node('simplespace-block', 'Rounded block', 'SimpleSpaceBlock'),
+      node('simplespace-square', 'Square block', 'SimpleSpaceSquareBlock'),
+      node('simplespace-note', 'Note', 'SimpleSpaceNote'),
+      edge('simplespace-connection', 'Line', 'SimpleSpaceConnection'),
+      edge('simplespace-arrow', 'Arrow', 'SimpleSpaceArrow')
+    ]
+  },
+  {
     id: 'annotations',
     title: 'Annotations',
     autoExpand: [CLASS, USECASE, SEQUENCE, ACTIVITY, STATECHART, TIMING, COMPONENT, DEPLOYMENT, PACKAGE, PROFILE, OBJECT, COMPOSITE, COMMUNICATION, OVERVIEW, INFOFLOW, IDEF0, RAD],
@@ -392,7 +406,8 @@ export const PALETTES: readonly PaletteGroup[] = [
 /** Groups visible on a diagram type. */
 export function palettesFor(diagramType: string | null): PaletteGroup[] {
   if (!diagramType) return []
-  return PALETTES.filter((g) => !g.diagramTypes || g.diagramTypes.includes(diagramType))
+  // Simple Space has its own tools only: annotations are not part of it yet.
+  return PALETTES.filter((g) => (g.diagramTypes ? g.diagramTypes.includes(diagramType) : diagramType !== SIMPLESPACE))
 }
 
 /** True when a tool of the diagram type's palette creates views of `viewType` (used to vet pasted views). */

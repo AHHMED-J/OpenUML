@@ -18,7 +18,8 @@ vi.mock('./bridge', async (original) => ({
     addRecentDocument: () => undefined,
     saveRecovery: async () => undefined,
     clearRecovery: async () => undefined,
-    confirmClose: () => undefined
+    confirmClose: () => undefined,
+    installUpdate: async () => undefined
   }
 }))
 

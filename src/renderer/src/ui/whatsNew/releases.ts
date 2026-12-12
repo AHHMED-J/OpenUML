@@ -20,6 +20,9 @@ export type IllustrationId =
   | 'toolbox-colors'
   | 'first-steps'
   | 'browser-app'
+  | 'simple-space'
+  | 'in-app-update'
+  | 'simple-space-web'
 
 export interface ReleaseFeature {
   readonly title: string
@@ -47,6 +50,31 @@ export function releaseUrl(version: string): string {
 }
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '0.2.1',
+    date: '2026-12-11',
+    features: [
+      {
+        title: 'Simple Space',
+        description:
+          'A new kind of diagram for anyone: blocks of text, lines and arrows on a canvas without edges, from 2% to 800% zoom. Every block is also a space you can open and draw inside, as deep as you like. Add notes, pictures and highlights, and save it all in one .ssp file. Add it from Add Diagram > Simple Space.',
+        illustration: 'simple-space'
+      },
+      {
+        title: 'Updates from inside the app',
+        description:
+          'When a new version is out, a card in the corner of the window says so without stopping your work. Update downloads it in the background and installs it when OpenUML closes, or at once with Restart now. Help > Check for Updates looks right away.',
+        illustration: 'in-app-update'
+      },
+      {
+        title: 'Simple Space in your browser',
+        description:
+          'The new Simple Space page at openuml.org explains how it works, with an example to open. Its editor runs in the browser without installing anything, and opens and saves the same .ssp files.',
+        illustration: 'simple-space-web'
+      }
+    ],
+    minor: []
+  },
   {
     version: '0.2.0',
     date: '2026-11-22',

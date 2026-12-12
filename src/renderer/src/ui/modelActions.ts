@@ -253,6 +253,7 @@ export const ADD_DIAGRAM_ITEMS: readonly AddDiagramItem[] = [
     accepts: (e) => projectOrPackage(e) || isClassifier(e) || isKindOf(e, 'UMLInteraction') || isKindOf(e, 'UMLActivity')
   },
   { kind: 'InformationFlowDiagram', label: 'Information Flow Diagram', type: 'UMLInformationFlowDiagram', accepts: projectOrPackage },
+  { kind: 'SimpleSpaceDiagram', label: 'Simple Space', type: 'SimpleSpaceDiagram', accepts: projectOrPackage },
   {
     kind: 'IDEF0Diagram',
     label: 'IDEF0 Diagram',

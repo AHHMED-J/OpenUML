@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { rect } from './geometry'
 import { GRID, ZOOM } from './style'
 import {
@@ -7,8 +7,11 @@ import {
   longCanvasExtent,
   LONG_CANVAS_MIN_OPEN_ZOOM,
   clampZoom,
+  setZoomLimits,
   exportBounds,
   gridLineSpacing,
+  infiniteLineSpacing,
+  scaledGrid,
   sanitizeGridSize,
   snap,
   snapPoint,
@@ -108,5 +111,50 @@ describe('fitWidthZoom', () => {
     // Content that fits between 80% and 100% still fits its width.
     expect(fitWidthZoom(1100, 1000, LONG_CANVAS_MIN_OPEN_ZOOM)).toBeCloseTo(980 / 1110, 10)
     expect(fitWidthZoom(300, 1000, LONG_CANVAS_MIN_OPEN_ZOOM)).toBe(1)
+  })
+})
+
+describe('zoom limits of a diagram type', () => {
+  afterEach(() => setZoomLimits(undefined))
+
+  it('allows a wider range and multiplies per step while one is set', () => {
+    expect(clampZoom(0.03)).toBe(0.1)
+    expect(clampZoom(6)).toBe(3)
+    setZoomLimits({ min: 0.02, max: 8 })
+    expect(clampZoom(0.03)).toBe(0.03)
+    expect(clampZoom(6)).toBe(6)
+    expect(clampZoom(50)).toBe(8)
+    expect(stepZoom(1, 1)).toBe(1.25)
+    expect(stepZoom(1, -2)).toBe(0.64)
+    setZoomLimits(undefined)
+    expect(stepZoom(1, 1)).toBe(1.1)
+  })
+})
+
+describe('infinite canvas helpers', () => {
+  it('snaps by about 8 screen pixels at any zoom, never below 2 units', () => {
+    expect(scaledGrid(8, 1)).toBe(8)
+    expect(scaledGrid(8, 0.5)).toBe(16)
+    expect(scaledGrid(8, 2)).toBe(4)
+    expect(scaledGrid(8, 8)).toBe(2)
+    expect(scaledGrid(8, 0.001)).toBe(8192)
+  })
+
+  it('draws grid lines at least ~32 pixels apart, in 1-2-5 steps', () => {
+    expect(infiniteLineSpacing(1)).toBe(50)
+    expect(infiniteLineSpacing(0.01)).toBe(5000)
+    expect(infiniteLineSpacing(4)).toBe(10)
+    for (const z of [0.001, 0.03, 0.5, 1, 3, 8]) expect(infiniteLineSpacing(z) * z).toBeGreaterThanOrEqual(32 - 1e-9)
+  })
+
+  it('keeps four significant digits of a very low zoom', () => {
+    setZoomLimits({ min: 0.001, max: 8 })
+    try {
+      expect(clampZoom(0.00123456)).toBe(0.001235)
+      expect(clampZoom(0.0001)).toBe(0.001)
+      expect(stepZoom(0.001, 1)).toBe(0.00125)
+    } finally {
+      setZoomLimits(undefined)
+    }
   })
 })

@@ -7,6 +7,9 @@ import { useCanvasMode } from '../canvasMode'
 import { PanelBoundary } from '../components/PanelBoundary'
 import { TypeIcon, UiIcon } from '../icons'
 import { uiStore, useUiStore } from '../uiStore'
+import { isAfterEnterGesture } from '../../diagram/editor/enterGesture'
+import { SpaceCrumbs } from '../simplespace/SpaceCrumbs'
+import { useSimpleSpaceActive } from '../simplespace/useSimpleSpace'
 import { diagramLabel, openDiagramContextMenu, useActiveRowInView, useOpenDiagrams, useTabRowShown } from './WorkingDiagrams'
 
 class EditorBoundary extends Component<{ children: React.ReactNode; resetKey: string }, { error: Error | null }> {
@@ -101,7 +104,7 @@ export function NoDiagram(): React.JSX.Element {
     return (
       <div className="canvas-message">
         <span>No diagram is open.</span>
-        <span className="muted">Double-click a diagram in the Model Explorer, or use Model › Add Diagram.</span>
+        <span className="muted">Double-click a diagram in the Model Explorer (a Simple Space is in Working Diagrams), or use Model › Add Diagram.</span>
       </div>
     )
   }
@@ -134,18 +137,28 @@ export function DiagramArea(): React.JSX.Element {
   const gridSize = useUiStore((s) => s.prefs.gridSize)
   const defaultFontSize = useUiStore((s) => s.prefs.defaultFontSize)
   const canvas = useCanvasMode()
+  const simple = useSimpleSpaceActive()
+  const reader = useUiStore((s) => s.spaceReader) && simple
 
   return (
     <main className="diagram-area" aria-label="Diagram">
-      <PanelBoundary name="Diagram tabs">
-        <DiagramTabs />
-      </PanelBoundary>
+      {simple ? (
+        <PanelBoundary name="Levels">
+          <SpaceCrumbs />
+        </PanelBoundary>
+      ) : (
+        <PanelBoundary name="Diagram tabs">
+          <DiagramTabs />
+        </PanelBoundary>
+      )}
       <div
         className="canvas-host"
         onContextMenu={(e) => {
           // The diagram editor may show its own menu (it then prevents the default).
           if (e.defaultPrevented || !activeId) return
           e.preventDefault()
+          // The reader view has no editing menu; a Ctrl+click that entered a block is not a menu request.
+          if (reader || isAfterEnterGesture()) return
           uiStore.getState().openContextMenu({ x: e.clientX, y: e.clientY, menu: 'canvas' })
         }}
       >
@@ -154,10 +167,14 @@ export function DiagramArea(): React.JSX.Element {
             <DiagramEditor
               key={activeId}
               diagramId={activeId}
-              tool={tool}
+              tool={reader ? null : tool}
+              readOnly={reader}
+              doubleClickEnters={!simple || reader}
               onToolUsed={() => uiStore.getState().toolUsed()}
+              onToolExit={() => uiStore.getState().setTool(null)}
               zoom={zoom}
               onZoomChange={(z) => uiStore.getState().setZoom(activeId, z)}
+              // Zoomed far out the grid is only noise.
               showGrid={showGrid}
               snapToGrid={snapToGrid}
               gridSize={gridSize}

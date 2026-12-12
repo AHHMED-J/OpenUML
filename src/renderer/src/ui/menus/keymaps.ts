@@ -62,6 +62,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { key: 'cmdctrl-minus', command: Cmd.viewZoomOut },
   { key: 'cmdctrl-0', command: Cmd.viewActualSize },
   { key: 'cmdctrl-9', command: Cmd.viewFitToWindow },
+  // Zoom to the zoom a selected Simple Space block was made at (100% when it has none), centered.
+  { key: 'cmdctrl-alt-0', command: Cmd.viewZoomToSelection },
   { key: 'cmdctrl-g', command: Cmd.viewShowGrid },
   { key: 'cmdctrl-shift-g', command: Cmd.viewSnapToGrid },
   { key: 'cmdctrl-shift-d', command: Cmd.viewDarkCanvas },

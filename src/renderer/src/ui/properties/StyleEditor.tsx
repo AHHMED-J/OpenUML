@@ -83,7 +83,8 @@ function merged<T>(views: readonly View[], read: (v: View) => T): { value: T; mi
  * and as editable text (copy the code, paste or type `#rrggbb` / `#rgb`; Enter or leaving the field
  * applies it, Esc puts back the current value).
  */
-export function ColorField({ id, label, value, mixed, onCommit }: { id: string; label: string; value: string; mixed: boolean; onCommit: (v: string) => void }): React.JSX.Element {
+/** A color: its swatch (opens the picker), and the code beside it unless `swatchOnly` (no code shown). */
+export function ColorField({ id, label, value, mixed, onCommit, swatchOnly = false }: { id: string; label: string; value: string; mixed: boolean; onCommit: (v: string) => void; swatchOnly?: boolean }): React.JSX.Element {
   const ref = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState(value)
   const [text, setText] = useState(mixed ? '' : value)
@@ -107,8 +108,8 @@ export function ColorField({ id, label, value, mixed, onCommit }: { id: string; 
   const hex = /^#[0-9a-f]{6}$/i.test(preview) ? preview : '#000000'
   return (
     <div className="color-field">
-      <input ref={ref} id={id} type="color" value={hex} onInput={(e) => setPreview(e.currentTarget.value)} onChange={() => undefined} />
-      <input
+      <input ref={ref} id={id} type="color" value={hex} aria-label={label} title={label} onInput={(e) => setPreview(e.currentTarget.value)} onChange={() => undefined} />
+      {swatchOnly ? null : <input
         className="color-text"
         type="text"
         value={text}
@@ -130,7 +131,7 @@ export function ColorField({ id, label, value, mixed, onCommit }: { id: string; 
             setText(mixed ? '' : value)
           }
         }}
-      />
+      />}
     </div>
   )
 }

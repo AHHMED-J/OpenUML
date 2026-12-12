@@ -18,10 +18,12 @@ Para que funcionen **Open Recent** y la recuperación del trabajo sin guardar, e
 
 | Navegador | Abrir | Guardar |
 | --- | --- | --- |
-| Chrome, Edge | Eliges un archivo `.mdj` | Guarda en ese mismo archivo (el navegador pide permiso una vez) |
-| Firefox, Safari | Eliges un archivo `.mdj` | Descarga el archivo con el nombre que elijas |
+| Chrome, Edge | Eliges un archivo `.mdj` o `.ssp` | Guarda en ese mismo archivo (el navegador pide permiso una vez) |
+| Firefox, Safari | Eliges un archivo `.mdj` o `.ssp` | Descarga el archivo con el nombre que elijas |
 
 En Firefox y Safari, **Open Recent** vuelve a abrir la última versión que guardaste en ese navegador, y el autoguardado está desactivado (descargaría un archivo cada minuto). En todos los navegadores, el trabajo sin guardar se conserva en el navegador y se ofrece de nuevo si la pestaña se cierra o falla.
+
+Para probar [Simple Space](/es/simple-space/), abre el [editor de Simple Space](/es/simple-space/editor/): empieza en un espacio vacío. Un espacio que abre desde el sitio (vacío o el ejemplo) se guarda como descarga, en cualquier navegador; usa **File › Save As** para elegir dónde.
 
 ## Atajos que cambian
 
@@ -38,7 +40,7 @@ Los menús y las descripciones emergentes siempre muestran las teclas que funcio
 
 ## Lo que solo hace la app de escritorio
 
-- Abrir archivos `.mdj` desde el explorador de archivos y mostrar ahí el archivo abierto.
+- Abrir archivos `.mdj` y `.ssp` desde el explorador de archivos y mostrar ahí el archivo abierto.
 - Buscar versiones nuevas (la versión web siempre es la más reciente).
 
 Los PDF exportados desde el navegador son imágenes en alta resolución de cada diagrama; la app de escritorio los escribe con texto seleccionable.

@@ -5,7 +5,7 @@
  */
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
-import { GRID, sanitizeGridSize, ZOOM } from '../diagram'
+import { clampZoom, GRID, sanitizeGridSize } from '../diagram'
 import {
   areaOf,
   describePosition,
@@ -200,11 +200,26 @@ interface AvailableUpdate {
   readonly version: string
   /** Release page to download it from. */
   readonly url: string
+  /** True when this installation can download and install it from inside the app. */
+  readonly canInstall?: boolean
+}
+
+/** Where an in-app update stands once the user asked for it. */
+interface UpdateProgress {
+  readonly phase: 'downloading' | 'ready' | 'error'
+  /** Download progress, 0 to 100. */
+  readonly percent: number
+  /** Why the update failed (phase `error`). */
+  readonly message?: string
 }
 
 export interface UiState {
   readonly tool: PaletteTool | null
   readonly toolLocked: boolean
+  /** Simple Space reader view: the space can be read and walked through, not edited. */
+  readonly spaceReader: boolean
+  /** Highlighter mode of a Simple Space: the color that selected text takes on release, or null (off). */
+  readonly markerColor: string | null
   readonly zoomByDiagram: Readonly<Record<string, number>>
   readonly panels: Readonly<Record<PanelId, PanelState>>
   /** Which dock area holds which panels, their height weights and collapsed/visible flags. */
@@ -236,6 +251,10 @@ export interface UiState {
   readonly appVersion: string | null
   /** A newer release, when the update check found one. */
   readonly update: AvailableUpdate | null
+  /** The in-app download of `update`, null before the user agreed to it. */
+  readonly updateProgress: UpdateProgress | null
+  /** The update card was hidden by the user: it stays hidden for the session (the status bar reopens it). */
+  readonly updateCardHidden: boolean
   /** Keyboard shortcuts the user customized (per command; see `keybindings.ts`). */
   readonly keybindings: KeybindingOverrides
 
@@ -244,6 +263,9 @@ export interface UiState {
   /** Double-click: select and lock. */
   lockTool(tool: PaletteTool): void
   setTool(tool: PaletteTool | null): void
+  /** Switches a Simple Space between the editor and the reader (the reader has no tools). */
+  setSpaceReader(reader: boolean): void
+  setMarkerColor(color: string | null): void
   /** Called by the diagram editor after a creation: reverts to Select unless locked. */
   toolUsed(): void
   zoomOf(diagramId: string | null): number
@@ -288,14 +310,11 @@ export interface UiState {
   dismissToast(id: number): void
   setAppVersion(version: string): void
   setUpdate(update: AvailableUpdate | null): void
+  setUpdateProgress(progress: UpdateProgress | null): void
+  setUpdateCardHidden(hidden: boolean): void
   setKeybindings(keybindings: KeybindingOverrides): void
 }
 
-/** Clamps a stored zoom to the diagram module's range, rounded to whole percents. */
-function clampZoom(zoom: number): number {
-  if (!Number.isFinite(zoom)) return ZOOM.default
-  return Math.round(Math.min(ZOOM.max, Math.max(ZOOM.min, zoom)) * 100) / 100
-}
 
 interface PersistedLayout {
   panels?: Partial<Record<PanelId, PanelState>>
@@ -414,6 +433,8 @@ export function createUiStore() {
     return {
       tool: null,
       toolLocked: false,
+      spaceReader: false,
+      markerColor: null,
       zoomByDiagram: {},
       panels: sanitizePanels(layout.panels),
       dock: loadDock(layout),
@@ -435,6 +456,8 @@ export function createUiStore() {
       toasts: [],
       appVersion: null,
       update: null,
+      updateProgress: null,
+      updateCardHidden: false,
       keybindings: sanitizeOverrides(loadJson<unknown>('keybindings', {}), platform),
 
       clickTool(tool) {
@@ -449,6 +472,12 @@ export function createUiStore() {
       },
       setTool(tool) {
         set({ tool, toolLocked: false })
+      },
+      setSpaceReader(reader) {
+        set(reader ? { spaceReader: true, tool: null, toolLocked: false, markerColor: null } : { spaceReader: false })
+      },
+      setMarkerColor(color) {
+        set({ markerColor: color })
       },
       toolUsed() {
         if (!get().toolLocked) set({ tool: null })
@@ -648,6 +677,12 @@ export function createUiStore() {
       },
       setUpdate(update) {
         set({ update })
+      },
+      setUpdateProgress(updateProgress) {
+        set({ updateProgress })
+      },
+      setUpdateCardHidden(updateCardHidden) {
+        set({ updateCardHidden })
       },
       setKeybindings(keybindings) {
         set({ keybindings })

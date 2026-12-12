@@ -8,7 +8,8 @@
     "app": "npm --prefix .. run build:web && node scripts/copy-app.mjs",
     "build": "npm run app && astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "test:browser": "node scripts/test-simple-space.mjs && node scripts/test-simple-space-editor.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.6",

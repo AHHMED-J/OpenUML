@@ -4,7 +4,7 @@
  */
 import type { FileFilter, NativeEditAction } from '../shared/ipc'
 import { askFileName } from './dialog'
-import { mimeType, type BrowserFileAccess, type DirectoryHandleLike, type FileHandleLike } from './files'
+import { isBinaryProject, mimeType, type BrowserFileAccess, type DirectoryHandleLike, type FileHandleLike } from './files'
 
 interface PickerType {
   description: string
@@ -35,7 +35,7 @@ async function unlessCancelled<T>(pick: () => Promise<T>): Promise<T | null> {
   }
 }
 
-function uploadFile(filters: FileFilter[]): Promise<{ name: string; text: string } | null> {
+function uploadFile(filters: FileFilter[]): Promise<{ name: string; text: string; bytes?: Uint8Array } | null> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input')
     input.type = 'file'
@@ -46,7 +46,9 @@ function uploadFile(filters: FileFilter[]): Promise<{ name: string; text: string
       const file = input.files?.[0]
       done()
       if (!file) return resolve(null)
-      file.text().then((text) => resolve({ name: file.name, text }), reject)
+      // A Simple Space (.ssp) is binary: its bytes; any other project file is text.
+      if (isBinaryProject(file.name)) file.arrayBuffer().then((b) => resolve({ name: file.name, text: '', bytes: new Uint8Array(b) }), reject)
+      else file.text().then((text) => resolve({ name: file.name, text }), reject)
     })
     input.addEventListener('cancel', () => {
       done()

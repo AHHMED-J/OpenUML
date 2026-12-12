@@ -1,0 +1,45 @@
+---
+/**
+ * The Simple Space example (.ssp) to download, in the page's language, with what it shows.
+ */
+interface Props {
+  lang: 'en' | 'es'
+}
+const { lang } = Astro.props
+const es = lang === 'es'
+const file = es ? 'huerto-comunitario.ssp' : 'community-garden.ssp'
+---
+
+<div class="space-example not-content">
+  <a class="space-example-link" href={`/simple-space/${file}`} download={file}>
+    <span class="space-example-name">{file}</span>
+    <span class="space-example-note">{es ? 'Ejemplo de Simple Space, 80 KB' : 'Simple Space example, 80 KB'}</span>
+  </a>
+</div>
+
+<style>
+  .space-example {
+    margin-top: 1rem;
+  }
+  .space-example-link {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.75rem 1.1rem;
+    border: 1px solid var(--sl-color-accent);
+    border-radius: 0.5rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  .space-example-link:hover {
+    border-color: var(--sl-color-accent-high);
+  }
+  .space-example-name {
+    font-weight: 600;
+  }
+  .space-example-note {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+</style>

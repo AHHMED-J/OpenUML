@@ -1,7 +1,7 @@
 {
   "name": "openuml",
   "productName": "OpenUML",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Open-source alternative to StarUML: UML, IDEF0 and RAD modeling with .mdj files.",
   "license": "MIT",
   "private": true,
@@ -50,6 +50,11 @@
       "buildResources": "build",
       "output": "release"
     },
+    "publish": {
+      "provider": "github",
+      "owner": "AHHMED-J",
+      "repo": "OpenUML"
+    },
     "files": [
       "out/**/*",
       "resources/**/*",
@@ -74,6 +79,14 @@
         "mimeType": "application/x-openuml-model",
         "role": "Editor",
         "icon": "document"
+      },
+      {
+        "ext": "ssp",
+        "name": "OpenUML Simple Space",
+        "description": "OpenUML Simple Space diagram (a ZIP file with the model and its pictures)",
+        "mimeType": "application/x-openuml-simplespace",
+        "role": "Editor",
+        "icon": "simplespace-document"
       }
     ],
     "mac": {
@@ -106,5 +119,8 @@
       ],
       "syncDesktopName": true
     }
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

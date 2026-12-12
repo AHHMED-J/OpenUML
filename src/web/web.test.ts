@@ -68,6 +68,13 @@ function fsaBrowser(open: FileHandleLike | null, save: FileHandleLike | null, fo
   return { ...plainBrowser(null), openFilePicker: async () => open, saveFilePicker: async () => save, directoryPicker: async () => folder }
 }
 
+/** Opens a text project (`.mdj`) and returns its path and text. */
+async function openText(files: WebFiles): Promise<{ path: string; content: string } | null> {
+  const opened = await files.openProjectFile(MDJ)
+  if (opened && opened.format !== 'text') throw new Error('expected a text file')
+  return opened && { path: opened.path, content: opened.content }
+}
+
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
 
 describe('web files with the File System Access API (Chrome, Edge)', () => {
@@ -75,7 +82,7 @@ describe('web files with the File System Access API (Chrome, Edge)', () => {
     const store = memoryStore()
     const disk = fakeFile('Order.mdj', '{"v":1}')
     const files = new WebFiles(fsaBrowser(disk, null), store)
-    const opened = await files.openTextFile(MDJ)
+    const opened = await openText(files)
     expect(opened?.content).toBe('{"v":1}')
     expect(opened?.path).toMatch(/^file\/[a-z0-9]+\/Order\.mdj$/)
     const path = opened?.path as string
@@ -89,8 +96,8 @@ describe('web files with the File System Access API (Chrome, Edge)', () => {
   it('keeps one id per file, however often it is opened', async () => {
     const store = memoryStore()
     const disk = fakeFile('A.mdj', 'a')
-    const first = await new WebFiles(fsaBrowser(disk, null), store).openTextFile(MDJ)
-    const again = await new WebFiles(fsaBrowser(disk, null), store).openTextFile(MDJ)
+    const first = await openText(new WebFiles(fsaBrowser(disk, null), store))
+    const again = await openText(new WebFiles(fsaBrowser(disk, null), store))
     expect(again?.path).toBe(first?.path)
   })
 
@@ -121,7 +128,7 @@ describe('web files without the API (Firefox, Safari)', () => {
   it('opens an uploaded file and keeps a copy, so Open Recent works after a reload', async () => {
     const store = memoryStore()
     const files = new WebFiles(plainBrowser({ name: 'Shop.mdj', text: 'v1' }), store)
-    const opened = await files.openTextFile(MDJ)
+    const opened = await openText(files)
     expect(opened).toEqual({ path: 'copy/Shop.mdj', content: 'v1' })
     expect(files.writesInPlace('copy/Shop.mdj')).toBe(false)
     expect(await new WebFiles(plainBrowser(null), store).readTextFile('copy/Shop.mdj')).toBe('v1')
@@ -129,9 +136,9 @@ describe('web files without the API (Firefox, Safari)', () => {
 
   it('Clear Recent deletes the kept copies and file handles, but keeps the recovery copy', async () => {
     const store = memoryStore()
-    await new WebFiles(plainBrowser({ name: 'Shop.mdj', text: 'secret' }), store).openTextFile(MDJ)
+    await openText(new WebFiles(plainBrowser({ name: 'Shop.mdj', text: 'secret' }), store))
     const files = new WebFiles(fsaBrowser(fakeFile('A.mdj', 'a'), null), store)
-    const opened = await files.openTextFile(MDJ)
+    const opened = await openText(files)
     await store.set('recovery', { text: 'unsaved' })
     await files.forgetAll()
     expect((await store.keys()).sort()).toEqual(['recovery'])

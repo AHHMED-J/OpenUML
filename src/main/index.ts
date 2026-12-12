@@ -2,14 +2,16 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shel
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { IpcChannels, type MenuItemSpec, type PdfPage, type UpdateCheckResult } from '../shared/ipc'
+import { IpcChannels, type MenuItemSpec, type OpenProjectFile, type PdfPage, type UpdateCheckResult } from '../shared/ipc'
+import { isSimpleSpacePath } from '../shared/projectFiles'
 import { APP_ENTRY_URL, APP_ORIGIN, APP_SCHEME, resolveAppAsset } from './appProtocol'
-import { FileAccess, readProjectFile, writeFileAtomic } from './fileAccess'
+import { FileAccess, readProjectBytes, readProjectFile, writeFileAtomic } from './fileAccess'
 import {
   allowedExternalUrl,
   findFileArgument,
   isAbsolutePath,
   isProjectPath,
+  sanitizeInstallTime,
   sanitizeFilters,
   sanitizeMenu,
   sanitizeMessageBox,
@@ -19,12 +21,15 @@ import { pdfHtml, sanitizePdfPages } from './pdf'
 import { RecoveryStore, sanitizeSnapshot } from './recovery'
 import { QuitIntent } from './quitIntent'
 import { RendererCrashes } from './rendererCrashes'
+import { applyOnQuit, canInstallInApp, chooseInstall, downloadUpdate, onProgress } from './appUpdater'
 import { isNewerVersion, LATEST_RELEASE_API, MAX_RELEASE_JSON_BYTES, parseLatestRelease } from './updates'
 import appIcon from '../../resources/icon.png?asset'
 
 let mainWindow: BrowserWindow | null = null
 let isDirty = false
 let closeConfirmed = false
+/** The newer release the last update check found (what `downloadUpdate` fetches). */
+let availableVersion: string | null = null
 /** Set once the first window was created at launch. */
 let started = false
 /** Whether a close held for the save question came from quitting (see `QuitIntent`). */
@@ -238,12 +243,14 @@ async function checkForUpdates(): Promise<UpdateCheckResult> {
     signal: AbortSignal.timeout(15_000)
   })
   // No release published yet.
-  if (response.status === 404) return { current, latest: null, url: null, available: false }
+  if (response.status === 404) return { current, latest: null, url: null, available: false, canInstall: false }
   if (!response.ok) throw new Error(`GitHub answered ${response.status}`)
   const text = await response.text()
   if (text.length > MAX_RELEASE_JSON_BYTES) throw new Error('Unexpected answer from GitHub')
   const latest = parseLatestRelease(JSON.parse(text))
-  return { current, latest: latest?.version ?? null, url: latest?.url ?? null, available: latest ? isNewerVersion(latest.version, current) : false }
+  const available = latest ? isNewerVersion(latest.version, current) : false
+  availableVersion = available && latest ? latest.version : null
+  return { current, latest: latest?.version ?? null, url: latest?.url ?? null, available, canInstall: available && canInstallInApp() }
 }
 
 /**
@@ -273,29 +280,40 @@ async function printPdf(pages: PdfPage[]): Promise<Buffer> {
 }
 
 function registerIpc(): void {
+  onProgress((percent) => mainWindow?.webContents.send(IpcChannels.updateProgress, percent))
+
   on(IpcChannels.setMenu, (_event, menu) => {
     const template = toMenuTemplate(sanitizeMenu(menu))
     if (!app.isPackaged) template.push(debugMenu())
     Menu.setApplicationMenu(Menu.buildFromTemplate(template))
   })
 
-  handle(IpcChannels.openTextFile, async (_event, filters) => {
+  handle(IpcChannels.openProjectFile, async (_event, filters) => {
     if (!mainWindow) return null
     const result = await dialog.showOpenDialog(mainWindow, { properties: ['openFile'], filters: sanitizeFilters(filters) })
     const path = result.filePaths[0]
     if (result.canceled || !path) return null
     // The user picked this file, so a symbolic link to any file name is followed.
-    const content = await readProjectFile(path, false)
+    const picked: OpenProjectFile = isSimpleSpacePath(path)
+      ? { path, format: 'binary', base64: (await readProjectBytes(path, false)).toString('base64') }
+      : { path, format: 'text', content: await readProjectFile(path, false) }
     fileAccess.grantFile(path)
-    return { path, content }
+    return picked
   })
 
   handle(IpcChannels.readTextFile, async (_event, path) => {
-    if (!fileAccess.canRead(path)) throw denied(path)
+    if (!fileAccess.canRead(path) || isSimpleSpacePath(path)) throw denied(path)
     const content = await readProjectFile(path, true)
     // A project opened by path (recent files, the OS) may be saved back in place.
     fileAccess.grantFile(path)
     return content
+  })
+
+  handle(IpcChannels.readProjectBytes, async (_event, path) => {
+    if (!fileAccess.canRead(path) || !isSimpleSpacePath(path)) throw denied(path)
+    const bytes = await readProjectBytes(path, true)
+    fileAccess.grantFile(path)
+    return bytes.toString('base64')
   })
 
   handle(IpcChannels.chooseSavePath, async (_event, defaultName, rawFilters) => {
@@ -394,6 +412,18 @@ function registerIpc(): void {
 
   handle(IpcChannels.checkForUpdates, () => checkForUpdates())
 
+  handle(IpcChannels.downloadUpdate, async () => {
+    if (!availableVersion) throw new Error('No update to download')
+    await downloadUpdate(availableVersion)
+  })
+
+  handle(IpcChannels.installUpdate, (_event, raw) => {
+    const when = sanitizeInstallTime(raw)
+    if (!when) throw new Error('Invalid install time')
+    // Quitting goes through the normal close path, which asks about unsaved work first.
+    if (chooseInstall(when)) app.quit()
+  })
+
   handle(IpcChannels.saveRecovery, async (_event, raw) => {
     const snapshot = sanitizeSnapshot(raw)
     if (!snapshot || !recovery) return
@@ -461,6 +491,9 @@ app.on('web-contents-created', (_event, contents) => {
 })
 
 app.on('before-quit', () => quitIntent.requestQuit())
+
+// A chosen update is applied once the app has really quit.
+app.on('quit', () => applyOnQuit())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
