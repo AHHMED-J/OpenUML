@@ -2,7 +2,7 @@
  * The one sidebar of a Simple Space: the tools, and the keys. The look of what is selected is in the top
  * bar (see `SpaceOptions`). Nothing else is shown (no Model Explorer, Properties or Documentation).
  */
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type React from 'react'
 import { getActiveEditor } from '../../diagram/editor/activeEditor'
 import { uiStore, sameTool, useUiStore } from '../uiStore'
@@ -10,14 +10,37 @@ import { UiIcon, ToolIcon } from '../icons'
 import { palettesFor, SIMPLESPACE } from '../toolbox/palettes'
 import { toolColor } from '../toolbox/toolColors'
 import { leaveSimpleSpace } from './useSimpleSpace'
-import { keyParts, SHORTCUT_GROUPS, SPACE_SHORTCUTS } from './shortcuts'
+import { keyParts, SHORTCUT_GROUPS, SPACE_SHORTCUTS, toolKeyOf } from './shortcuts'
+import { setImagePicker } from './imagePicker'
 import { runCommand } from '../app/commands'
 import { useSelectedViews } from '../properties/useSelection'
 import { Cmd } from '../menus/commandIds'
 
+/** The key of a tool, at the right end of its row (muted, as on the sheet of keys). */
+function ToolKey({ toolId }: { toolId: string }): React.JSX.Element | null {
+  const key = toolKeyOf(toolId)
+  return key ? (
+    <kbd className="space-kbd space-tool-key" aria-hidden="true">
+      {key}
+    </kbd>
+  ) : null
+}
+
+/** The tip of a tool: its name and key, and Shift with the key to keep it (when it can be kept). */
+function toolTip(label: string, toolId: string, lockable: boolean): string {
+  const key = toolKeyOf(toolId)
+  if (!key) return label
+  return lockable ? `${label} (${key}). Shift+${key} or a double-click keeps it` : `${label} (${key})`
+}
+
 /** Adds a picture from a file, in the middle of the view (as a pasted one is). */
 function ImageTool(): React.JSX.Element {
   const input = useRef<HTMLInputElement>(null)
+  // The G key opens the same picker.
+  useEffect(() => {
+    setImagePicker(() => input.current?.click())
+    return () => setImagePicker(null)
+  }, [])
   const pick = (file: File | undefined): void => {
     if (!file) return
     const editor = getActiveEditor()
@@ -26,7 +49,7 @@ function ImageTool(): React.JSX.Element {
   }
   return (
     <>
-      <button className="tool-item" title="Add a picture from a file, in the middle of the view" onClick={() => input.current?.click()}>
+      <button className="tool-item" data-tip={`${toolTip('Image', 'image', false)}: a picture from a file, in the middle of the view`} onClick={() => input.current?.click()}>
         <span className="tool-icon">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
             <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -35,6 +58,7 @@ function ImageTool(): React.JSX.Element {
           </svg>
         </span>
         <span className="tool-label">Image</span>
+        <ToolKey toolId="image" />
       </button>
       <input
         ref={input}
@@ -58,11 +82,12 @@ function Tools(): React.JSX.Element {
     <section className="space-section" aria-label="Tools">
       <h2 className="space-heading">Tools</h2>
       <div className="space-tools" role="toolbar" aria-orientation="vertical">
-        <button className={`tool-item${tool === null ? ' active' : ''}`} aria-pressed={tool === null} onClick={() => uiStore.getState().setTool(null)}>
+        <button className={`tool-item${tool === null ? ' active' : ''}`} aria-pressed={tool === null} data-tip={`${toolTip('Select', 'select', false)} or Esc`} onClick={() => uiStore.getState().setTool(null)}>
           <span className="tool-icon">
             <UiIcon name="pointer" />
           </span>
           <span className="tool-label">Select</span>
+          <ToolKey toolId="select" />
         </button>
         {items.map((item) => {
           const active = tool !== null && sameTool(tool, item)
@@ -71,7 +96,7 @@ function Tools(): React.JSX.Element {
               key={item.id}
               className={`tool-item${active ? ' active' : ''}`}
               aria-pressed={active}
-              title={active && !locked ? `${item.label} (click again to keep it)` : item.label}
+              data-tip={active && !locked ? `${item.label}: click again to keep it` : toolTip(item.label, item.id, true)}
               onClick={() => uiStore.getState().clickTool(item)}
               onDoubleClick={() => uiStore.getState().lockTool(item)}
             >
@@ -84,6 +109,7 @@ function Tools(): React.JSX.Element {
                   <UiIcon name="lock" />
                 </span>
               ) : null}
+              <ToolKey toolId={item.id} />
             </button>
           )
         })}

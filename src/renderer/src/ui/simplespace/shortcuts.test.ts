@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { duplicateShortcutKeys, keyParts, SHORTCUT_GROUPS, shortcutsMarkdown, SPACE_SHORTCUTS } from './shortcuts'
+import { duplicateShortcutKeys, keyParts, SHORTCUT_GROUPS, shortcutsMarkdown, SPACE_SHORTCUTS, TOOL_KEYS, toolKeyOf } from './shortcuts'
 
 describe('the Simple Space keys', () => {
   it('no key is used twice in the same context', () => {
@@ -21,6 +21,18 @@ describe('the Simple Space keys', () => {
   it('the Markdown table has one row per shortcut', () => {
     const rows = shortcutsMarkdown().split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| Key') && !l.startsWith('| ---'))
     expect(rows).toHaveLength(SPACE_SHORTCUTS.length)
+  })
+
+  it('every tool of the panel has its own key, and the sheet lists it', () => {
+    const tools = ['select', 'simplespace-block', 'simplespace-square', 'simplespace-note', 'simplespace-connection', 'simplespace-arrow', 'image']
+    const keys = tools.map(toolKeyOf)
+    expect(keys).toEqual(['Q', 'E', 'F', 'T', 'C', 'X', 'G'])
+    expect(new Set(Object.values(TOOL_KEYS)).size).toBe(Object.keys(TOOL_KEYS).length)
+    const sheet = SPACE_SHORTCUTS.filter((s) => s.group === 'Tools' && s.context !== 'viewer').flatMap((s) => s.keys.split(' / '))
+    for (const k of keys) expect(sheet, k).toContain(k)
+    // No tool key is taken by another shortcut of the editor (walking, R, Tab...).
+    const others = SPACE_SHORTCUTS.filter((s) => s.group !== 'Tools' && s.context !== 'viewer').flatMap((s) => s.keys.split(/[ /+]+/))
+    for (const k of keys) expect(others, k).not.toContain(k)
   })
 
   it('every section of the sheet has keys', () => {

@@ -2567,6 +2567,24 @@ button.space-crumb:hover {
   font-size: 11px;
   color: var(--text-muted);
 }
+/* The key of each tool, at the right end of its row: muted, never over the tool's name (the name gives way first). */
+.space-tools .tool-label {
+  min-width: 0;
+}
+.space-tool-key {
+  flex: none;
+  margin-left: auto;
+  opacity: 0.6;
+}
+.tool-item.active .space-tool-key {
+  opacity: 0.85;
+}
+/* In the Tools panel the lock sits in the row, before the key. */
+.space-tools .tool-lock {
+  position: static;
+  transform: none;
+  flex: none;
+}
 /* A very narrow sidebar: the key above its action. */
 @container (max-width: 200px) {
   .space-keys dl > div {

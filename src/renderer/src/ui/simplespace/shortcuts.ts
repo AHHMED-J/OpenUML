@@ -26,8 +26,10 @@ export const SPACE_SHORTCUTS: readonly SpaceShortcut[] = [
   { keys: 'R', what: 'Editor / viewer', context: 'both', group: 'View' },
   { keys: 'Q / Esc', what: 'Select (leaves the tool)', context: 'editor', group: 'Tools' },
   { keys: 'E / F', what: 'Rounded / square block', context: 'editor', group: 'Tools' },
+  { keys: 'T', what: 'Note', context: 'editor', group: 'Tools' },
   { keys: 'C / X', what: 'Line / arrow', context: 'editor', group: 'Tools' },
-  { keys: 'Shift+E/F/C/X', what: 'The same tool, locked until Esc or Q', context: 'editor', group: 'Tools' },
+  { keys: 'G', what: 'Image: add a picture from a file', context: 'editor', group: 'Tools' },
+  { keys: 'Shift+E/F/T/C/X', what: 'The same tool, locked until Esc or Q', context: 'editor', group: 'Tools' },
   { keys: 'Double-click a tool', what: 'Lock the tool (a lock icon shows)', context: 'editor', group: 'Tools' },
   { keys: 'Double-click a text', what: 'Edit it, with the caret where you click', context: 'editor', group: 'Editing' },
   { keys: 'Alt+W A S D', what: 'Nudge the selection', context: 'editor', group: 'Editing' },
@@ -35,6 +37,26 @@ export const SPACE_SHORTCUTS: readonly SpaceShortcut[] = [
   { keys: 'Shift+Ctrl/Cmd+Z', what: 'Redo', context: 'editor', group: 'Editing' },
   { keys: 'Ctrl/Cmd+Alt+0', what: 'Zoom to the selected block', context: 'both', group: 'View' }
 ]
+
+/**
+ * The key of each tool of the Tools panel, by physical key (`KeyboardEvent.code`): the panel shows it beside the tool and
+ * the keyboard picks the tool with it. "select" and "image" are the panel's own buttons; the others are palette item ids.
+ */
+export const TOOL_KEYS: Readonly<Record<string, string>> = {
+  KeyQ: 'select',
+  KeyE: 'simplespace-block',
+  KeyF: 'simplespace-square',
+  KeyT: 'simplespace-note',
+  KeyC: 'simplespace-connection',
+  KeyX: 'simplespace-arrow',
+  KeyG: 'image'
+}
+
+/** The key shown for a tool of the panel ("E" for the rounded block), or undefined when it has none. */
+export function toolKeyOf(toolId: string): string | undefined {
+  const code = Object.keys(TOOL_KEYS).find((c) => TOOL_KEYS[c] === toolId)
+  return code?.replace(/^Key/, '')
+}
 
 /**
  * A key written as in the table, in parts for the sheet: the keys (pills) and what goes between them. "Ctrl/Cmd+Enter"

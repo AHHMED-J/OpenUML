@@ -7,6 +7,7 @@ import { projectStore } from '../../store'
 import { openClassDiagramProject } from '../../store/testProject'
 import { uiStore } from '../uiStore'
 import { handleSpaceKey } from './useSimpleSpaceKeys'
+import { setImagePicker } from './imagePicker'
 
 // A one-letter name is a letter key, read by position (`KeyX`); anything else is both key and code.
 const key = (k: string, extra: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) => handleSpaceKey({ key: k, code: k.length === 1 ? `Key${k.toUpperCase()}` : k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...extra })
@@ -102,6 +103,22 @@ describe('tools and the reader', () => {
     key('e')
     key('q')
     expect(uiStore.getState().tool).toBeNull()
+  })
+
+  it('T picks the note, Shift+T keeps it, and G opens the picture picker of the Tools panel', () => {
+    setup()
+    key('t')
+    expect(uiStore.getState().tool?.kind).toBe('SimpleSpaceNote')
+    key('t', { shiftKey: true })
+    expect(uiStore.getState().toolLocked).toBe(true)
+    key('q')
+    // G does nothing without a Tools panel to pick from, and opens its picker when there is one.
+    expect(key('g')).toBe(false)
+    let opened = 0
+    setImagePicker(() => opened++)
+    expect(key('g')).toBe(true)
+    expect(opened).toBe(1)
+    setImagePicker(null)
   })
 
   it('W/A/S/D walk between blocks, Tab opens a block and Shift+Tab goes up', () => {

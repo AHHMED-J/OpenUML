@@ -1,7 +1,8 @@
 /**
  * Keyboard of a Simple Space, active while one is open (and no text is being typed). Every key sits under
  * the LEFT hand: W/A/S/D walk from block to block, Tab opens the selected block, Shift+Tab goes up a level,
- * Q (or Esc) selects, E rounded block, F square block, C line, X arrow, R reader/editor, Alt+W/A/S/D nudge
+ * Q (or Esc) selects, E rounded block, F square block, T note, C line, X arrow, G adds a picture from a file,
+ * R reader/editor, Alt+W/A/S/D nudge
  * the selection. The arrows, Ctrl/Cmd+Enter and Ctrl/Cmd+Up keep working as well. In the reader, Enter opens
  * and Backspace or Esc goes up.
  * Keys are read by physical position (`code`), so they hold with Alt held and with any keyboard layout.
@@ -13,8 +14,8 @@ import { activeDiagram, projectStore } from '../../store'
 import { palettesFor, SIMPLESPACE } from '../toolbox/palettes'
 import { uiStore } from '../uiStore'
 import { goToLevel } from './useSimpleSpace'
-
-const TOOL_KEYS: Record<string, string> = { KeyE: 'simplespace-block', KeyF: 'simplespace-square', KeyC: 'simplespace-connection', KeyX: 'simplespace-arrow' }
+import { TOOL_KEYS } from './shortcuts'
+import { openImagePicker } from './imagePicker'
 const ARROWS: Record<string, FlowDirection> = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down'
@@ -83,7 +84,8 @@ export function handleSpaceKey(e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey'
     return true
   }
   const toolId = TOOL_KEYS[key]
-  if (toolId) {
+  if (toolId === 'image') return openImagePicker()
+  if (toolId && toolId !== 'select') {
     const item = palettesFor(SIMPLESPACE)
       .flatMap((g) => g.items)
       .find((i) => i.id === toolId)
