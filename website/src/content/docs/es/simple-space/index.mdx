@@ -9,7 +9,7 @@ head:
     content: 'Simple Space: diagramas sencillos con bloques anidados | OpenUML'
 ---
 
-import { Steps } from '@astrojs/starlight/components'
+import { LinkButton, Steps } from '@astrojs/starlight/components'
 import SpaceClip from '../../../../components/SpaceClip.astro'
 import SpaceDownloads from '../../../../components/SpaceDownloads.astro'
 import SpaceToast from '../../../../components/SpaceToast.astro'
@@ -24,6 +24,11 @@ Es una parte aparte de OpenUML: no usa UML, IDEF0 ni RAD, y no hace falta conoce
 :::note[Llega con OpenUML 0.2.1]
 Simple Space viene en la próxima versión, 0.2.1. Las descargas de esta página llevan siempre a la última versión publicada.
 :::
+
+Mientras tanto, pruébalo en el navegador, sin instalar nada. Tus archivos se quedan en tu equipo.
+
+<LinkButton href="/es/simple-space/editor/" icon="right-arrow">Abrir editor</LinkButton>
+<LinkButton href="/es/simple-space/editor/?open=/simple-space/huerto-comunitario.ssp" variant="secondary">Abrir el ejemplo en el editor</LinkButton>
 
 <SpaceClip name="entrar" lang="es" alt="Se abre el bloque Bancales con Cmd+clic, luego Bancal B, que muestra Albahaca, Menta y Perejil, y se vuelve arriba con la flecha de la barra." />
 
@@ -127,7 +132,7 @@ Un archivo `.ssp` guarda un Simple Space completo: todos los niveles, el texto, 
 
 ## Prueba el ejemplo
 
-Un huerto comunitario en tres niveles: bancales con sus plantas, un equipo en organigrama con sus días de riego, notas, flechas, imágenes y un resaltado. Ábrelo con OpenUML 0.2.1 o posterior.
+Un huerto comunitario en tres niveles: bancales con sus plantas, un equipo en organigrama con sus días de riego, notas, flechas, imágenes y un resaltado. Ábrelo con OpenUML 0.2.1 o posterior, o [en el editor web](/es/simple-space/editor/?open=/simple-space/huerto-comunitario.ssp).
 
 <SpaceDownloads lang="es" />
 

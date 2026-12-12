@@ -9,7 +9,7 @@ head:
     content: 'Simple Space: simple diagrams with nested blocks | OpenUML'
 ---
 
-import { Steps } from '@astrojs/starlight/components'
+import { LinkButton, Steps } from '@astrojs/starlight/components'
 import SpaceClip from '../../../components/SpaceClip.astro'
 import SpaceDownloads from '../../../components/SpaceDownloads.astro'
 import SpaceToast from '../../../components/SpaceToast.astro'
@@ -24,6 +24,11 @@ It is a separate part of OpenUML: it does not use UML, IDEF0 or RAD, and you do 
 :::note[Coming in OpenUML 0.2.1]
 Simple Space ships in the next version, 0.2.1. The downloads on this page always lead to the latest published version.
 :::
+
+In the meantime, try it in your browser, with nothing to install. Your files stay on your computer.
+
+<LinkButton href="/simple-space/editor/" icon="right-arrow">Open editor</LinkButton>
+<LinkButton href="/simple-space/editor/?open=/simple-space/community-garden.ssp" variant="secondary">Open the example in the editor</LinkButton>
 
 <SpaceClip name="entrar" lang="en" alt="Cmd+click opens the Beds block, then Bed B, which shows Basil, Mint and Parsley; the arrow in the bar goes back up." />
 
@@ -127,7 +132,7 @@ A `.ssp` file holds a whole Simple Space: every level, the text, the highlights 
 
 ## Try the example
 
-A community garden on three levels: beds with their plants, a team as an org chart with its watering days, notes, arrows, pictures and a highlight. Open it with OpenUML 0.2.1 or later.
+A community garden on three levels: beds with their plants, a team as an org chart with its watering days, notes, arrows, pictures and a highlight. Open it with OpenUML 0.2.1 or later, or [in the web editor](/simple-space/editor/?open=/simple-space/community-garden.ssp).
 
 <SpaceDownloads lang="en" />
 
