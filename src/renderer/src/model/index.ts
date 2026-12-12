@@ -47,6 +47,7 @@ export { newRegion, newStateMachine, type StateMachineNodeKind } from './factori
 export type { TimingNodeKind } from './factories-timing'
 export * from './structure-factories'
 export * from './factories-rad'
+export * from './factories-simplespace'
 export * from './idef0-numbering'
 export * from './idef0-titleblock'
 export * from './idef0-sheet'

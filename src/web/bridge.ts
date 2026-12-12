@@ -20,6 +20,8 @@ export interface WebBridgeEnv {
   edit(action: NativeEditAction): void
   openUrl(url: string): void
   setTitle(title: string): void
+  /** The project to open at start (a path of `files`), or null: see `startup.ts`. */
+  startupFile?(): Promise<string | null>
 }
 
 /** The browser's platform, as Node names it (macOS, Windows, else Linux). */
@@ -55,7 +57,9 @@ export function createWebBridge(env: WebBridgeEnv): WebBridge {
     },
     setMenu: () => undefined,
     onCommand: noop,
-    openTextFile: (filters) => env.files.openTextFile(filters),
+    // `.mdj` as text, `.ssp` (Simple Space, a binary container) as base64.
+    openProjectFile: (filters) => env.files.openProjectFile(filters),
+    readProjectBytes: (path) => env.files.readBytes(path),
     readTextFile: (path) => env.files.readTextFile(path),
     chooseSavePath: (defaultName, filters) => env.files.chooseSavePath(defaultName, filters),
     writeTextFile: (path, content) => env.files.write(path, content),
@@ -75,7 +79,7 @@ export function createWebBridge(env: WebBridgeEnv): WebBridge {
     },
     showItemInFolder: () => undefined,
     addRecentDocument: () => undefined,
-    takeStartupFile: async () => null,
+    takeStartupFile: async () => (env.startupFile ? env.startupFile() : null),
     onOpenFile: noop,
     getAppInfo: async () => ({ version: env.version }),
     checkForUpdates: async () => ({ current: env.version, latest: env.version, url: null, available: false }),

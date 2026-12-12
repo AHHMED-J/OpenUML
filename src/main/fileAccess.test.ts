@@ -22,6 +22,16 @@ describe('FileAccess', () => {
     expect(access.canWrite('out.mdj')).toBe(false)
   })
 
+  it('grants a name the save panel doubled with the extension the user typed alone', () => {
+    const access = new FileAccess('linux')
+    access.grantFile('/home/u/plan.mdj.ssp', ['ssp', 'mdj'])
+    expect(access.canWrite('/home/u/plan.mdj')).toBe(true)
+    expect(access.canWrite('/home/u/plan')).toBe(false)
+    const other = new FileAccess('linux')
+    other.grantFile('/home/u/my.notes.ssp', ['ssp', 'mdj'])
+    expect(other.canWrite('/home/u/my.notes')).toBe(false)
+  })
+
   it('writes only granted files (with the extensions the caller may append) and inside granted folders', () => {
     const access = new FileAccess('linux')
     access.grantFile('/home/u/diagram', ['png', '../../../etc/passwd'])

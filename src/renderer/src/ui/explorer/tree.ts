@@ -124,7 +124,8 @@ function isBoxArrow(el: Elem): boolean {
 
 /** Whether `child` is listed under its owner (views and box arrows are not). */
 function listedChild(child: unknown): child is Elem {
-  return isElem(child) && !isKindOf(child, 'View') && !isBoxArrow(child)
+  // Simple Space has its own sidebar; its spaces and blocks are not part of the model tree.
+  return isElem(child) && !isKindOf(child, 'View') && !isBoxArrow(child) && !isKindOf(child, 'SimpleSpaceSpace')
 }
 
 /** Children shown under `el` in the explorer, in display order (IDEF0 boxes by box number). */

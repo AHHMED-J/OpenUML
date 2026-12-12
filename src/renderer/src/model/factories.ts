@@ -55,6 +55,18 @@ import {
   type RadEdgeKind,
   type RadNodeKind
 } from './factories-rad'
+import {
+  SIMPLESPACE_EDGE_KINDS,
+  SIMPLESPACE_NODE_KINDS,
+  canConnectSimpleSpace,
+  isSimpleSpaceEdgeKind,
+  isSimpleSpaceNodeKind,
+  planSimpleSpaceBlock,
+  planSimpleSpaceDiagram,
+  planSimpleSpaceEdge,
+  type SimpleSpaceEdgeKind,
+  type SimpleSpaceNodeKind
+} from './factories-simplespace'
 import type {
   Bounds,
   Diagram,
@@ -183,6 +195,7 @@ export type DiagramKind =
   | 'ProfileDiagram'
   | 'RADDiagram'
   | 'IDEF0Diagram'
+  | 'SimpleSpaceDiagram'
   | StructureDiagramKind
 
 export const DIAGRAM_TYPES: Record<DiagramKind, string> = {
@@ -198,7 +211,8 @@ export const DIAGRAM_TYPES: Record<DiagramKind, string> = {
   PackageDiagram: 'UMLPackageDiagram',
   ProfileDiagram: 'UMLProfileDiagram',
   RADDiagram: 'RADDiagram',
-  IDEF0Diagram: 'IDEF0Diagram'
+  IDEF0Diagram: 'IDEF0Diagram',
+  SimpleSpaceDiagram: 'SimpleSpaceDiagram'
 }
 
 /** Diagram kinds that, added to the Project, are wrapped in a new `UMLModel`. */
@@ -227,6 +241,7 @@ export function planDiagram(kind: DiagramKind, owner: Elem, name?: string): Diag
   if (kind === 'TimingDiagram') return planTimingDiagram(owner, name)
   if (kind === 'RADDiagram') return planRadDiagram(owner, name)
   if (kind === 'IDEF0Diagram') return planIdef0Diagram(owner, name)
+  if (kind === 'SimpleSpaceDiagram') return planSimpleSpaceDiagram(owner, name)
   if (isStructureDiagramKind(kind)) return planStructureDiagram(kind, owner, name)
   const type = DIAGRAM_TYPES[kind]
   const diagram = createElement<Diagram>(type)
@@ -289,6 +304,7 @@ export type NodeKind =
   | TimingNodeKind
   | RadNodeKind
   | Idef0NodeKind
+  | SimpleSpaceNodeKind
   // class diagram
   | 'Class'
   | 'Interface'
@@ -366,6 +382,7 @@ export const NODE_KINDS: Readonly<Record<NodeKind, NodeKindSpec>> = {
   ...TIMING_NODE_KINDS,
   ...RAD_NODE_KINDS,
   ...IDEF0_NODE_KINDS,
+  ...SIMPLESPACE_NODE_KINDS,
   ...STRUCTURE_NODE_KINDS,
   Class: { modelType: 'UMLClass', viewType: 'UMLClassView', size: CLASSIFIER_SIZE },
   Interface: { modelType: 'UMLInterface', viewType: 'UMLInterfaceView', size: [30, 30] },
@@ -483,6 +500,7 @@ export function ownerFieldFor(owner: Elem, kind: NodeKind): string {
 /** Plans a new node: model element (if any) + its view with all required sub-views. */
 export function planNode(req: NodeRequest): CreationPlan {
   if (isRadNodeKind(req.kind)) return planRadNode(req) as CreationPlan
+  if (isSimpleSpaceNodeKind(req.kind)) return planSimpleSpaceBlock(req)
   if (isIdef0NodeKind(req.kind)) return planIdef0Node(req)
   const structure = planStructureNode(req)
   if (structure) return structure
@@ -547,6 +565,7 @@ function buildNodeView(
 ): View {
   if (isStructureNodeKind(req.kind)) throw new Error(`${req.kind} is planned by planStructureNode`)
   if (isRadNodeKind(req.kind)) throw new Error(`${req.kind} is planned by planRadNode`)
+  if (isSimpleSpaceNodeKind(req.kind)) throw new Error(`${req.kind} is planned by planSimpleSpaceBlock`)
   if (isIdef0NodeKind(req.kind)) throw new Error(`${req.kind} is planned by planIdef0Node`)
   switch (req.kind) {
     case 'Class':
@@ -806,6 +825,7 @@ export type EdgeKind =
   | TimingEdgeKind
   | RadEdgeKind
   | Idef0EdgeKind
+  | SimpleSpaceEdgeKind
   | 'Association'
   | 'DirectedAssociation'
   | 'Aggregation'
@@ -841,6 +861,7 @@ export const EDGE_KINDS: Readonly<Record<EdgeKind, EdgeKindSpec>> = {
   ...TIMING_EDGE_KINDS,
   ...RAD_EDGE_KINDS,
   ...IDEF0_EDGE_KINDS,
+  ...SIMPLESPACE_EDGE_KINDS,
   ...STRUCTURE_EDGE_KINDS,
   Association: { modelType: 'UMLAssociation', viewType: 'UMLAssociationView' },
   DirectedAssociation: {
@@ -919,6 +940,7 @@ function canContain(child: Elem | null, container: Elem | null): boolean {
 export function canConnect(kind: EdgeKind, tail: View, head: View): boolean {
   if (isStructureEdgeKind(kind)) return canConnectStructure(kind, tail, head)
   if (isRadEdgeKind(kind)) return canConnectRad(kind, tail, head)
+  if (isSimpleSpaceEdgeKind(kind)) return canConnectSimpleSpace(tail, head)
   if (isIdef0EdgeKind(kind)) return canConnectIdef0(kind, tail, head)
   const a = tail.model
   const b = head.model
@@ -977,6 +999,7 @@ export function planEdge(req: EdgeRequest): CreationPlan {
   const structure = planStructureEdge(req)
   if (structure) return structure
   if (isRadEdgeKind(req.kind)) return planRadEdge(req) as CreationPlan
+  if (isSimpleSpaceEdgeKind(req.kind)) return planSimpleSpaceEdge(req)
   if (isIdef0EdgeKind(req.kind)) return planIdef0Edge(req)
   if (req.kind === 'Message') return planMessage(req)
   if (req.kind === 'Transition') return planTransition(req)

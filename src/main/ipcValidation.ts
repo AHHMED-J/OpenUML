@@ -6,6 +6,7 @@
  */
 import { extname, posix, resolve, win32 } from 'node:path'
 import type { FileFilter, MenuItemSpec } from '../shared/ipc'
+import { PROJECT_EXTENSIONS } from '../shared/projectFiles'
 
 /** Longest path accepted from the renderer, the command line or the OS. */
 const MAX_PATH_LENGTH = 4096
@@ -151,9 +152,9 @@ export function isAbsolutePath(path: unknown, platform: NodeJS.Platform = proces
   return platform === 'win32' ? win32.isAbsolute(path) : posix.isAbsolute(path)
 }
 
-/** An absolute path naming a `.mdj` project file. */
+/** An absolute path naming a project file (`.mdj` or `.ssp`). */
 export function isProjectPath(path: unknown): path is string {
-  return isAbsolutePath(path) && extname(path).toLowerCase() === '.mdj'
+  return isAbsolutePath(path) && PROJECT_EXTENSIONS.includes(extname(path).toLowerCase())
 }
 
 /**
@@ -164,7 +165,7 @@ export function isProjectPath(path: unknown): path is string {
 export function findFileArgument(argv: readonly unknown[], workingDirectory: string): string | null {
   for (const arg of argv.slice(1)) {
     if (typeof arg !== 'string' || arg.length === 0 || arg.length > MAX_PATH_LENGTH || arg.startsWith('-') || arg.includes('\0')) continue
-    if (extname(arg).toLowerCase() !== '.mdj') continue
+    if (!PROJECT_EXTENSIONS.includes(extname(arg).toLowerCase())) continue
     return resolve(workingDirectory, arg)
   }
   return null
