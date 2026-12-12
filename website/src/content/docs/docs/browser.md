@@ -18,10 +18,12 @@ To work with **Open Recent** and to recover unsaved work, the browser keeps the 
 
 | Browser | Open | Save |
 | --- | --- | --- |
-| Chrome, Edge | Pick a `.mdj` file | Saves to that same file (the browser asks for permission once) |
-| Firefox, Safari | Pick a `.mdj` file | Downloads the file under the name you choose |
+| Chrome, Edge | Pick a `.mdj` or `.ssp` file | Saves to that same file (the browser asks for permission once) |
+| Firefox, Safari | Pick a `.mdj` or `.ssp` file | Downloads the file under the name you choose |
 
 In Firefox and Safari, **Open Recent** reopens the last version you saved in that browser, and auto-save is off (it would download a file every minute). In every browser, unsaved work is kept in the browser and offered back if the tab closes or crashes.
+
+To try [Simple Space](/simple-space/), open the [Simple Space editor](/simple-space/editor/): it starts on a blank space. A space it opens from the site (blank or the example) is saved as a download, in every browser; use **File › Save As** to pick where it goes.
 
 ## Shortcuts that change
 
@@ -38,7 +40,7 @@ The menus and tooltips always show the keys that work where you are. The menu ba
 
 ## What only the desktop app does
 
-- Open `.mdj` files from the file manager, and show the open file in it.
+- Open `.mdj` and `.ssp` files from the file manager, and show the open file in it.
 - Check for new versions (the web version is always the latest).
 
 PDF exports from the browser are high-resolution pictures of each diagram; the desktop app writes them with selectable text.
