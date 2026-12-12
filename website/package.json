@@ -9,7 +9,7 @@
     "build": "npm run app && astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test:browser": "node scripts/test-simple-space.mjs"
+    "test:browser": "node scripts/test-simple-space.mjs && node scripts/test-simple-space-editor.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.6",
