@@ -24,6 +24,7 @@ export function BlockNode({ layout }: { layout: NodeLayout<BlockData> }): React.
       <g>
         <path d={outline} fill={style.fillColor} stroke={style.lineColor} strokeWidth={1.5 * data.scale} strokeLinejoin="round" />
         <path d={fold} fill="rgba(0,0,0,0.12)" stroke={style.lineColor} strokeWidth={1 * data.scale} strokeLinejoin="round" />
+        <Picture image={data.image} />
         <Highlights items={data.highlights} />
         <SvgLines lines={data.lines} color={style.fontColor} />
       </g>
@@ -32,7 +33,7 @@ export function BlockNode({ layout }: { layout: NodeLayout<BlockData> }): React.
   return (
     <g>
       <path d={roundedRectPath(box, data.square ? 0 : RADIUS * data.scale)} fill={style.fillColor} stroke={style.lineColor} strokeWidth={1.5 * data.scale} />
-      {data.image ? <image href={data.image.href} x={data.image.box.left} y={data.image.box.top} width={data.image.box.width} height={data.image.box.height} preserveAspectRatio="xMidYMid meet" /> : null}
+      <Picture image={data.image} />
       <Highlights items={data.highlights} />
       <SvgLines lines={data.lines} color={style.fontColor} />
       {data.inside > 0 ? (
@@ -66,6 +67,12 @@ export function ConnectionLine({ layout }: EdgeRendererProps<{ scale: number }>)
       {marks(last, ends.head)}
     </g>
   )
+}
+
+/** The picture of a block or a note, above its text. */
+function Picture({ image }: { readonly image?: BlockData['image'] }): React.JSX.Element | null {
+  if (!image) return null
+  return <image href={image.href} x={image.box.left} y={image.box.top} width={image.box.width} height={image.box.height} preserveAspectRatio="xMidYMid meet" />
 }
 
 /** Highlighter boxes drawn behind a block's text. */

@@ -20,7 +20,7 @@ export interface BlockData {
   /** Highlighted parts of the text: a colored box behind each highlighted run. */
   readonly highlights?: ReadonlyArray<{ readonly rect: Rect; readonly color: string }>
   readonly square: boolean
-  /** A note: text only, with a folded corner. */
+  /** A note: no title (its text and, if it has one, a picture), with a folded corner. */
   readonly note?: boolean
   /** The picture and where it is drawn (above the text), when the block has one. */
   readonly image?: { readonly href: string; readonly box: Rect }

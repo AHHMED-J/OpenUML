@@ -49,3 +49,17 @@ it('a highlighted range is drawn in the SVG export, behind the text', () => {
   engine.transact('unmark', (b) => b.set(block.model as Elem, 'marks', ''))
   expect(renderDiagramSvg(diagram, repository, new FixedWidthTextMeasurer()).svg).not.toContain('fill="#8fd3ff"')
 })
+
+it('a note with a picture draws the picture above its text', () => {
+  ensureNotations()
+  const repository = new Repository(createDefaultProject())
+  const engine = new ModelEngine(repository)
+  const diagram = createDiagram(engine, 'SimpleSpaceDiagram', repository.project as Elem).diagram as Diagram
+  const note = createNode(engine, { kind: 'SimpleSpaceNote', diagram, left: 0, top: 0, width: 200, height: 140 }).view as View
+  engine.transact('fill', (b) => b.set(note.model as Elem, 'body', 'Nota'))
+  expect(renderDiagramSvg(diagram, repository, new FixedWidthTextMeasurer()).svg).not.toContain('<image')
+  engine.transact('picture', (b) => b.set(note.model as Elem, 'image', PNG_1PX))
+  const { svg } = renderDiagramSvg(diagram, repository, new FixedWidthTextMeasurer())
+  expect(svg).toContain('<image')
+  expect(svg).toContain('Nota')
+})
