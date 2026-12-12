@@ -170,6 +170,31 @@ describe('a block grows while its text is typed', () => {
     expect(typed?.box).toEqual(hint?.box)
   })
 
+  it('a block with a picture keeps its text under the picture and inside the block while it is typed', () => {
+    const t = setup(200, 100)
+    viewId = t.view._id
+    t.engine.transact('Picture', (b) => b.set(t.model, 'image', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', '')
+    const empty = t.layout()
+    const data = empty?.data as BlockData
+    const hint = empty?.regions[0]
+    const box = empty?.box as Rect
+    expect(hint?.font.size).toBe(13)
+    expect((hint?.box.top ?? 0)).toBeGreaterThanOrEqual((data.image?.box.top ?? 0) + (data.image?.box.height ?? 0))
+    expect((hint?.box.top ?? 0) + (hint?.box.height ?? 0)).toBeLessThanOrEqual(box.top + box.height)
+    setLiveText(viewId, 'name', 'Leopardo')
+    setLiveText(viewId, 'body', words(40))
+    const full = t.layout()
+    const fullBox = full?.box as Rect
+    const image = (full?.data as BlockData).image?.box as Rect
+    expect(image.height).toBeGreaterThan(0)
+    for (const l of (full?.data as BlockData).lines) {
+      expect(l.box.top).toBeGreaterThanOrEqual(image.top + image.height)
+      expect(l.box.top + l.box.height).toBeLessThanOrEqual(fullBox.top + fullBox.height)
+    }
+  })
+
   it('the lines are lifted so the first letters and the descenders of the last line keep the same space to the border', () => {
     const t = setup(160, 90)
     viewId = t.view._id

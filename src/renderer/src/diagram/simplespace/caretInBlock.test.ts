@@ -48,7 +48,7 @@ describe('the in-place caret stays inside its block', () => {
   const cases: Array<{ kind: NodeKind; name: string; body: string; image: boolean; editing: 'none' | 'name' | 'body' }> = []
   const kinds: NodeKind[] = ['SimpleSpaceSquareBlock', 'SimpleSpaceBlock', 'SimpleSpaceNote']
   for (const kind of kinds) {
-    for (const image of [false]) {
+    for (const image of [false, true]) {
       for (const editing of ['none', 'name', 'body'] as const) {
         for (const name of ['', 'Hola']) {
           for (const body of ['', 'uno', LONG]) cases.push({ kind, name, body, image, editing })
@@ -90,4 +90,19 @@ describe('the in-place caret stays inside its block', () => {
       }
     })
   }
+
+  it('a bare picture has no text to edit and fills its block', () => {
+    const repository = new Repository(createDefaultProject())
+    const engine = new ModelEngine(repository)
+    const diagram = createDiagram(engine, 'SimpleSpaceDiagram', repository.project as Elem).diagram as Diagram
+    const view = createNode(engine, { kind: 'SimpleSpaceSquareBlock', diagram, left: 0, top: 0, width: 200, height: 120 }).view as View
+    engine.transact('picture', (b) => {
+      b.set(view.model as Elem, 'image', PNG)
+      b.set(view.model as Elem, 'bare', true)
+    })
+    const layout = computeDiagramLayout(diagram, repository, measurer).nodes.get(view._id) as NodeLayout<BlockData>
+    expect(layout.regions).toEqual([])
+    expect(layout.data.lines).toEqual([])
+    expect(layout.data.image?.box).toEqual(layout.box)
+  })
 })
