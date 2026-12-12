@@ -74,6 +74,14 @@
         "mimeType": "application/x-openuml-model",
         "role": "Editor",
         "icon": "document"
+      },
+      {
+        "ext": "ssp",
+        "name": "OpenUML Simple Space",
+        "description": "OpenUML Simple Space diagram (a ZIP file with the model and its pictures)",
+        "mimeType": "application/x-openuml-simplespace",
+        "role": "Editor",
+        "icon": "simplespace-document"
       }
     ],
     "mac": {

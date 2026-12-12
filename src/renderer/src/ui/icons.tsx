@@ -90,6 +90,9 @@ const diamond = <path d="M8 2.5l5 5.5-5 5.5-5-5.5z" />
 
 function relationshipGlyph(kind: string): React.ReactNode {
   switch (kind) {
+    case 'SimpleSpaceConnection':
+      return <line x1={2} y1={8} x2={14} y2={8} />
+    case 'SimpleSpaceArrow':
     case 'IDEF0Arrow':
       return (
         <>
@@ -563,6 +566,26 @@ function typeGlyph(type: string): React.ReactNode {
       return <path d="M8 2v12" />
     case 'RADInteractionLink':
       return <path d="M2 8h12" strokeWidth={2.4} />
+    case 'SimpleSpaceDiagram':
+      return diagramIcon(
+        <>
+          <rect x={3.5} y={4.5} width={4} height={3.2} rx={1} />
+          <rect x={9} y={8.5} width={4} height={3.2} rx={1} />
+          <path d="M7.5 6.1h1.5v4.4h0" />
+        </>
+      )
+    case 'SimpleSpaceSquareBlock':
+      return <rect x={2.5} y={4.5} width={11} height={7} fill="var(--surface)" />
+    case 'SimpleSpaceNote':
+      return (
+        <>
+          <path d="M2.5 4.5h11v5.5l-2.5 2.5h-8.5z" fill="#fff3a0" />
+          <path d="M10.5 12.5v-2.5h2.5z" fill="rgba(0,0,0,0.2)" />
+        </>
+      )
+    case 'SimpleSpaceSpace':
+    case 'SimpleSpaceBlock':
+      return <rect x={2.5} y={4.5} width={11} height={7} rx={2} fill="var(--surface)" />
     case 'RADDiagram':
       return diagramIcon(
         <>
@@ -787,6 +810,9 @@ const NODE_KIND_TYPES: Record<string, string> = {
   RADPartBranch: 'RADPartBranch',
   RADStateLine: 'RADStateLine',
   RADInteractionLink: 'RADInteractionLink',
+  SimpleSpaceBlock: 'SimpleSpaceBlock',
+  SimpleSpaceSquareBlock: 'SimpleSpaceSquareBlock',
+  SimpleSpaceNote: 'SimpleSpaceNote',
   Component: 'UMLComponent',
   Artifact: 'UMLArtifact',
   Subsystem: 'UMLSubsystem',
@@ -838,6 +864,9 @@ export type UiIconName =
   | 'sidebar'
   | 'navigator'
   | 'close'
+  | 'chevron-left'
+  | 'eye'
+  | 'pencil'
   | 'chevron-right'
   | 'chevron-down'
   | 'lock'
@@ -852,6 +881,16 @@ export type UiIconName =
   | 'export'
   | 'reveal'
   | 'check'
+  | 'image'
+  | 'corner-round'
+  | 'corner-square'
+  | 'reset'
+  | 'fill'
+  | 'text-color'
+  | 'marker'
+  | 'enter'
+  | 'arrow-end'
+  | 'line-color'
 
 function uiGlyph(name: UiIconName): React.ReactNode {
   switch (name) {
@@ -888,6 +927,12 @@ function uiGlyph(name: UiIconName): React.ReactNode {
       return <path d="M2 3h12v10H2zM10 3v10" />
     case 'close':
       return <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+    case 'chevron-left':
+      return <path d="M10 4L6 8l4 4" />
+    case 'eye':
+      return <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6a2 2 0 110 4 2 2 0 010-4z" />
+    case 'pencil':
+      return <path d="M3 13l.6-3L10.5 3l2.5 2.5L6 12.4zM9 4.5l2.5 2.5" />
     case 'chevron-right':
       return <path d="M6 4l4 4-4 4" />
     case 'chevron-down':
@@ -927,6 +972,38 @@ function uiGlyph(name: UiIconName): React.ReactNode {
       return <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4.5h10V9" />
     case 'check':
       return <path d="M3.5 8.5l3 3 6-7" />
+    case 'image':
+      return (
+        <>
+          <path d="M2 3h12v10H2z" />
+          <circle cx={5.5} cy={6.2} r={1.2} />
+          <path d="M2 11.5l3.5-3.5 2.5 2.5 2-2 4 4" />
+        </>
+      )
+    case 'corner-round':
+      return <path d="M2.5 13.5V7.5a5 5 0 015-5h6" />
+    case 'corner-square':
+      return <path d="M2.5 13.5V2.5h11" />
+    case 'reset':
+      return <path d="M3 8a5 5 0 105-5H6M7.5 1L5.5 3l2 2" />
+    case 'fill':
+      return <path d="M7 2.5l5 5-4.5 4.5-5-5zM2.5 7h9.5M13 10.5s1.2 1.5 1.2 2.3a1.2 1.2 0 01-2.4 0c0-.8 1.2-2.3 1.2-2.3z" />
+    case 'text-color':
+      return <path d="M4.5 12L8 3l3.5 9M5.7 9h4.6" />
+    case 'marker':
+      // A highlighter (a wide chisel tip) over a band of ink: unlike the editor's pencil.
+      return (
+        <>
+          <path d="M9.5 1.5l4 4-5 5-4-4zM4.5 6.5L3 10l1 1 2 .5 2.5-1" />
+          <path d="M2 14.2h12" strokeWidth={2.2} />
+        </>
+      )
+    case 'enter':
+      return <path d="M9 2.5h4.5v11H9M2.5 8H10M7 5l3 3-3 3" />
+    case 'arrow-end':
+      return <path d="M2 8h11M9.5 4.5L13 8l-3.5 3.5" />
+    case 'line-color':
+      return <path d="M2.5 13.5l11-11" />
   }
 }
 

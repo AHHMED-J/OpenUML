@@ -3,7 +3,7 @@ import { createDiagram } from '../../commands'
 import type { Elem } from '../../model'
 import { projectStore } from '../../store'
 import { saveJson } from '../persist'
-import { loadRecoveredProject, nameProjectAfterFile } from './fileOps'
+import { loadRecoveredProject, nameProjectAfterFile, saveAsProposal, savedProjectPath } from './fileOps'
 import { openClassDiagramProject } from '../../store/testProject'
 
 describe('nameProjectAfterFile', () => {
@@ -56,5 +56,22 @@ describe('opening a project', () => {
     expect(projectStore.getState().openDiagramIds).toHaveLength(3)
     expect(projectStore.getState().activeDiagramId).toBe(ids[2])
     vi.unstubAllGlobals()
+  })
+})
+
+describe('Save As', () => {
+  it('proposes the file name with the default format, and that format first', () => {
+    expect(saveAsProposal('img.mdj', 'Untitled', '.ssp').name).toBe('img.ssp')
+    expect(saveAsProposal('img.mdj', 'Untitled', '.ssp').filters[0]?.extensions).toEqual(['ssp'])
+    expect(saveAsProposal('plan.ssp', 'Untitled', '.mdj').name).toBe('plan.mdj')
+    expect(saveAsProposal('plan.ssp', 'Untitled', '.mdj').filters[0]?.extensions).toEqual(['mdj'])
+    expect(saveAsProposal(null, 'Mi proyecto', '.ssp').name).toBe('Mi proyecto.ssp')
+  })
+
+  it('keeps the extension the user typed when the panel appends its own', () => {
+    expect(savedProjectPath('/a/plan.mdj.ssp', '.ssp')).toBe('/a/plan.mdj')
+    expect(savedProjectPath('/a/plan.ssp.mdj', '.mdj')).toBe('/a/plan.ssp')
+    expect(savedProjectPath('/a/plan.ssp', '.ssp')).toBe('/a/plan.ssp')
+    expect(savedProjectPath('/a/plan', '.ssp')).toBe('/a/plan.ssp')
   })
 })

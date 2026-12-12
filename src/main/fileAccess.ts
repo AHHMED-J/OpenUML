@@ -5,10 +5,11 @@
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { PROJECT_EXTENSIONS } from '../shared/projectFiles'
 import { isAbsolutePath } from './ipcValidation'
 
 /** Project files the renderer may read by path (recent files, files opened by the OS). */
-const READABLE_EXTENSIONS: ReadonlySet<string> = new Set(['.mdj'])
+const READABLE_EXTENSIONS: ReadonlySet<string> = new Set(PROJECT_EXTENSIONS)
 
 /**
  * Largest project file read (256 MiB). Far above real models; it keeps a hostile or wrong file
@@ -34,10 +35,21 @@ export class FileAccess {
     return this.platform === 'linux' ? full : full.toLowerCase()
   }
 
-  /** Grants writing `path`, and `path.<ext>` for each extension the caller may append. */
+  /**
+   * Grants writing `path`, and `path.<ext>` for each extension the caller may append. A name the save panel gave
+   * two of these extensions (the user typed one, the panel appended its own: `plan.mdj.ssp`) also grants it with
+   * the typed one alone (`plan.mdj`), which the caller writes instead.
+   */
   grantFile(path: string, extensions: readonly string[] = []): void {
+    const valid = extensions.filter((ext) => /^[a-z0-9]+$/i.test(ext))
     this.files.add(this.key(path))
-    for (const ext of extensions) if (/^[a-z0-9]+$/i.test(ext)) this.files.add(this.key(`${path}.${ext}`))
+    for (const ext of valid) this.files.add(this.key(`${path}.${ext}`))
+    const dot = path.lastIndexOf('.')
+    const typed = dot > 0 ? path.slice(0, dot) : ''
+    const typedExt = typed.slice(typed.lastIndexOf('.') + 1).toLowerCase()
+    if (typed.includes('.') && valid.some((e) => e.toLowerCase() === typedExt) && valid.some((e) => e.toLowerCase() === path.slice(dot + 1).toLowerCase())) {
+      this.files.add(this.key(typed))
+    }
   }
 
   /** Grants writing anywhere under `folder`. */
@@ -111,6 +123,11 @@ export class FileTooLargeError extends Error {
  * a planted `model.mdj` link cannot expose another file.
  */
 export async function readProjectFile(path: string, requireProjectTarget: boolean, maxBytes = MAX_PROJECT_BYTES): Promise<string> {
+  return (await readProjectBytes(path, requireProjectTarget, maxBytes)).toString('utf8')
+}
+
+/** Reads a project file's raw bytes, under the same rules as `readProjectFile`. */
+export async function readProjectBytes(path: string, requireProjectTarget: boolean, maxBytes = MAX_PROJECT_BYTES): Promise<Buffer> {
   if (requireProjectTarget) {
     const target = await realpath(path)
     if (!READABLE_EXTENSIONS.has(extname(target).toLowerCase())) throw new Error(`${basename(path)} is not a project file`)
@@ -118,7 +135,7 @@ export async function readProjectFile(path: string, requireProjectTarget: boolea
   const info = await stat(path)
   if (!info.isFile()) throw new Error(`${basename(path)} is not a file`)
   if (info.size > maxBytes) throw new FileTooLargeError(path, info.size)
-  return readFile(path, 'utf8')
+  return readFile(path)
 }
 
 /**

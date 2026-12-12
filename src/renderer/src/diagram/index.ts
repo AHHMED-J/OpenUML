@@ -134,7 +134,7 @@ export * from './layout/edges'
 export { getTextMeasurer, setTextMeasurer } from './layout/measurer'
 
 // Style constants shared with the shell (font size choices, zoom range)
-export { FONT_SIZES, GRID, ZOOM, sanitizeGridSize, type CanvasMode } from './core'
+export { FONT_SIZES, GRID, ZOOM, sanitizeGridSize, clampZoom, zoomLimits, type CanvasMode } from './core'
 
 // Rendering and the notation registry
 export * from './render/registry'
@@ -184,3 +184,8 @@ export { isActorLifeline, setLifelineActor } from './uml/sequence/lifelineActor'
 // RAD: the diagram styles offered in Styles
 export { RAD_STYLES, radStyleOf, type RadStyleName } from './rad/look'
 export { compactRadDiagram, type CompactOutcome } from './rad/compact'
+
+// Simple Space: navigation between the levels of a space
+export { MAX_IMAGE_BYTES as MAX_SPACE_IMAGE_BYTES, imageOf as spaceImageOf } from './simplespace/image'
+export { blockTextSize, drawnTextSize, isAutoTextSize, storedTextSize } from './simplespace/layout'
+export { crumbsOf, flowTarget, isSimpleSpaceDiagram, openTargetOf as spaceTargetOf, parentDiagramOf as parentSpaceOf, type Crumb, type FlowDirection } from './simplespace'

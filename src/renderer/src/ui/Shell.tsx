@@ -28,6 +28,8 @@ import { MenuBar } from './MenuBar'
 import { isWeb } from './app/bridge'
 import { appTheme } from './canvasMode'
 import { uiStore, useUiStore } from './uiStore'
+import { SimpleSpaceSidebar } from './simplespace/SimpleSpaceSidebar'
+import { useSimpleSpaceActive } from './simplespace/useSimpleSpace'
 
 /** Applies the theme preference to `<html data-theme>`, following the OS when set to "system". */
 function useTheme(): void {
@@ -65,6 +67,9 @@ function ShellLayout(): React.JSX.Element {
   const showLeft = panels.sidebar.visible && !isAreaEmpty(dock, 'left')
   const showRight = panels.navigator.visible && !isAreaEmpty(dock, 'right')
   const toolbar = toolbarPlacement(useUiStore((s) => s.prefs.toolbarMode), panels.toolbar.visible)
+  // A Simple Space shows one sidebar and nothing else; the layout the user arranged is kept for other diagrams.
+  const simple = useSimpleSpaceActive()
+  const reader = useUiStore((s) => s.spaceReader)
 
   return (
     <div className="app">
@@ -73,13 +78,22 @@ function ShellLayout(): React.JSX.Element {
           <MenuBar />
         </PanelBoundary>
       ) : null}
-      {toolbar.row ? (
+      {toolbar.row && !simple ? (
         <PanelBoundary name="Toolbar">
           <Toolbar />
         </PanelBoundary>
       ) : null}
       <div className="workspace">
-        {showLeft ? (
+        {simple && !reader ? (
+          <>
+            <aside className="sidebar space-aside" aria-label="Simple Space sidebar">
+              <PanelBoundary name="Simple Space sidebar">
+                <SimpleSpaceSidebar />
+              </PanelBoundary>
+            </aside>
+          </>
+        ) : null}
+        {showLeft && !simple ? (
           <>
             <aside className="sidebar dock-area dock-area-left" style={{ width: panels.sidebar.size }} aria-label="Left sidebar">
               <PanelBoundary name="Left sidebar">
@@ -97,12 +111,12 @@ function ShellLayout(): React.JSX.Element {
           </>
         ) : null}
         <DiagramArea />
-        {toolbar.rail ? (
+        {toolbar.rail && !simple ? (
           <PanelBoundary name="Toolbar">
             <ToolRail />
           </PanelBoundary>
         ) : null}
-        {showRight ? (
+        {showRight && !simple ? (
           <>
             <Splitter
               orientation="vertical"
@@ -120,8 +134,8 @@ function ShellLayout(): React.JSX.Element {
             </aside>
           </>
         ) : null}
-        <DockEdgeZone area="left" shown={showLeft} />
-        <DockEdgeZone area="right" shown={showRight} />
+        <DockEdgeZone area="left" shown={showLeft && !simple} />
+        <DockEdgeZone area="right" shown={showRight && !simple} />
       </div>
       {panels.statusbar.visible ? (
         <PanelBoundary name="Status bar">

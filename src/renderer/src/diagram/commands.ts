@@ -15,6 +15,8 @@ import { ALIGN_OPS, alignViews, reorderViews } from './editor/alignment'
 import { computeDiagramLayout } from './layout/layoutDiagram'
 import { getTextMeasurer } from './layout/measurer'
 import { deleteIdef0Elements } from './idef0/deletion'
+import { CASCADE_STEP_PX, nextPasteCenter, resetCascade } from './pasteCascade'
+import { isSimpleSpaceDiagram } from './simplespace/navigation'
 
 export interface DiagramCommandContext {
   getZoom(): number
@@ -37,6 +39,7 @@ export const DiagramCommandIds = {
   zoomOut: 'view.zoom-out',
   actualSize: 'view.actual-size',
   fitToWindow: 'view.fit-to-window',
+  zoomToSelection: 'view.zoom-to-selection',
   lineRectilinear: 'format.linestyle.rectilinear',
   lineOblique: 'format.linestyle.oblique',
   lineRoundRect: 'format.linestyle.roundrect',
@@ -143,6 +146,7 @@ export function copySelection(): boolean {
   const payload = copyViews(s.repository, diagram, s.selectedViewIds, layout)
   if (!payload) return false
   memoryClipboard = payload
+  resetCascade()
   writeSystemClipboard(serializeClipboard(payload))
   return true
 }
@@ -173,14 +177,53 @@ function pasteInto(diagram: Diagram, name: string, paste: () => string[]): strin
 }
 
 /** Pastes the clipboard into the active diagram, centered in its viewport. */
+/** The picture on the system clipboard (a copied image), or null. */
+async function clipboardPicture(): Promise<Blob | null> {
+  try {
+    for (const item of (await globalThis.navigator?.clipboard?.read()) ?? []) {
+      const type = item.types.find((t) => t.startsWith('image/'))
+      if (type) return await item.getType(type)
+    }
+  } catch {
+    // The clipboard cannot be read (or holds no picture): the views are pasted instead.
+  }
+  return null
+}
+
+/** The model state: changes whenever an operation is done or undone. */
+function modelMark(): string {
+  const point = state().engine.savePoint
+  return `${point.top ?? ''}:${point.bypassCount}`
+}
+
+/** The duplicate offset: one cascade step on screen in a Simple Space, 20 diagram units elsewhere. */
+function duplicateOffset(diagram: Diagram): { x: number; y: number } {
+  const editor = getActiveEditor(diagram._id)
+  if (!editor || !isSimpleSpaceDiagram(diagram)) return { x: 20, y: 20 }
+  const step = CASCADE_STEP_PX / (editor.viewport().zoom || 1)
+  return { x: step, y: step }
+}
+
 export async function pasteClipboard(): Promise<string[]> {
   const diagram = currentDiagram()
   if (!diagram) return []
+  // A copied picture goes onto a diagram that takes pictures (Simple Space); the views on the clipboard are kept otherwise.
+  const editor = getActiveEditor(diagram._id)
+  if (editor?.acceptsPictures()) {
+    const picture = await clipboardPicture()
+    if (picture) {
+      editor.pasteImage(picture)
+      return []
+    }
+  }
   const payload = await clipboardPayload()
   if (!payload) return []
-  const center = getActiveEditor(diagram._id)?.viewportCenter()
+  // In a Simple Space, repeated pastes go in a cascade; elsewhere in the middle of the visible area.
+  const cascade = editor && isSimpleSpaceDiagram(diagram) ? nextPasteCenter({ payload, diagramId: diagram._id, mark: modelMark(), viewport: editor.viewport() }) : null
+  const center = cascade?.center ?? editor?.viewportCenter()
   try {
     const ids = pasteInto(diagram, 'Paste', () => pasteViews(state().engine, diagram, payload, center, pasteContext.canHostView))
+    if (ids.length > 0) cascade?.pasted(modelMark())
     selectViews(ids)
     return ids
   } catch (err) {
@@ -312,7 +355,7 @@ export function registerDiagramCommands(registry: CommandRegistry, ctx: DiagramC
     run: () => {
       const diagram = currentDiagram()
       if (!diagram) return
-      const ids = pasteInto(diagram, 'Duplicate', () => duplicateViews(state().engine, diagram, state().selectedViewIds))
+      const ids = pasteInto(diagram, 'Duplicate', () => duplicateViews(state().engine, diagram, state().selectedViewIds, duplicateOffset(diagram)))
       if (ids.length > 0) selectViews(ids)
     }
   })
@@ -326,6 +369,15 @@ export function registerDiagramCommands(registry: CommandRegistry, ctx: DiagramC
   add({ id: DiagramCommandIds.zoomIn, label: 'Zoom In', isEnabled: hasDiagram, run: () => zoomTo(stepZoom(ctx.getZoom(), 1)) })
   add({ id: DiagramCommandIds.zoomOut, label: 'Zoom Out', isEnabled: hasDiagram, run: () => zoomTo(stepZoom(ctx.getZoom(), -1)) })
   add({ id: DiagramCommandIds.actualSize, label: 'Actual Size', isEnabled: hasDiagram, run: () => zoomTo(ZOOM.default) })
+  add({
+    id: DiagramCommandIds.zoomToSelection,
+    label: 'Zoom to Selection',
+    isEnabled: hasSelection,
+    run: () => {
+      const id = state().selectedViewIds[0]
+      if (id) getActiveEditor(state().activeDiagramId)?.zoomToView(id)
+    }
+  })
   add({
     id: DiagramCommandIds.fitToWindow,
     label: 'Fit to Window',

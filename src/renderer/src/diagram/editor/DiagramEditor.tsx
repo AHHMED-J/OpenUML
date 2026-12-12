@@ -10,7 +10,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import type React from 'react'
 import { addAttribute, addEnumerationLiteral, addExtensionPoint, addOperation } from '../../commands'
 import { isKindOf, type Diagram, type Elem, type Point, type View } from '../../model'
-import { useProjectStore } from '../../store'
+import { projectStore, useProjectStore } from '../../store'
+import { preparePicture, PICTURE_MAX_BYTES } from '../picture/prepare'
 import {
   GRID,
   CANVAS_FIT_PADDING,
@@ -18,12 +19,15 @@ import {
   canvasExtent,
   canvasPalette,
   clampZoom,
+  setZoomLimits,
   fitWidthZoom,
   longCanvasExtent,
   LONG_CANVAS_MIN_OPEN_ZOOM,
   edgeAnchor,
   edgeHitCursor,
   gridLineSpacing,
+  infiniteLineSpacing,
+  scaledGrid,
   handleCursor,
   isRectilinearStyle,
   rectFromPoints,
@@ -47,11 +51,13 @@ import type { DiagramLayout, EditRegion, EditTarget, NodeDivider } from '../layo
 import { CanvasContext } from '../render/canvasContext'
 import { DiagramContent } from '../render/DiagramContent'
 import { nodeNotationFor } from '../render/registry'
+import { markEnterGesture } from './enterGesture'
 import { copySelection, pasteClipboard } from '../commands'
 import {
   createEdgeBetween,
   createEndpointMessage,
   createNodeAt,
+  setCreationScale,
   createTextAt,
   deleteViews,
   findDropContainer,
@@ -77,8 +83,12 @@ import { releaseActiveEditor, setActiveEditor, setContextEdgeEnd, takeReveal, ty
 import { edgeEditAt, edgeSlotAt, endElementAt } from './edgeEnds'
 import { bandSelection, hitTestDiagram, type DiagramHit } from './hitTest'
 import { DragOverlay, SelectionOverlay, type DragPreview } from './Overlays'
+import { junctionOn } from '../simplespace/connections'
 import { HighlightOverlay } from './HighlightOverlay'
 import { applyQuickEdit } from './quickEditApply'
+import { drawnRowsOf, offsetAtPoint } from './inPlaceCaret'
+import { endLiveText, freezeTextSize, setLiveText } from './liveText'
+import { DEFAULT_FONT } from '../core'
 import { QuickEditor, type QuickEditAction, type QuickEditState } from './QuickEditor'
 
 /** The active toolbox tool: a key of `NODE_KINDS` / `EDGE_KINDS` (plus message presets), or null for Select. */
@@ -89,6 +99,8 @@ export interface DiagramEditorProps {
   readonly tool: ToolSelection
   /** Called after the tool created something (the UI decides whether to revert to Select). */
   readonly onToolUsed: () => void
+  /** Called when a click on an existing block leaves a node tool (it selects the block instead). */
+  readonly onToolExit?: () => void
   /** 0.1..3.0 */
   readonly zoom: number
   readonly onZoomChange: (zoom: number) => void
@@ -102,6 +114,13 @@ export interface DiagramEditorProps {
   readonly canvas?: CanvasMode
   /** No zoom was chosen for this diagram yet: a long canvas (RAD) fits its width on opening. */
   readonly fitOnOpen?: boolean
+  /** Reader view: nothing can be changed; a click on a view that opens something (a Simple Space block) opens it. */
+  readonly readOnly?: boolean
+  /**
+   * Whether a double-click on a block opens the diagram inside it. A Simple Space editor edits the text on a double-click
+   * (Ctrl/Cmd+click or "Open inside" enter); the reader and other notations open on a double-click. Default: true.
+   */
+  readonly doubleClickEnters?: boolean
   /**
    * Shows a brief, non-blocking message to the user: why a gesture was refused (a connection the
    * rules do not allow, an element that cannot be placed there). Called at most once per gesture.
@@ -145,6 +164,9 @@ type Gesture =
   | { type: 'pan'; startClient: Point; scroll: Point }
 
 const DRAG_THRESHOLD = 3
+/** Margin kept around the content when an infinite canvas opens on it or fits it, in screen pixels. */
+const FIT_MARGIN = 40
+
 /** Duration of the zoom transition (none when the system asks for reduced motion). */
 const ZOOM_ANIMATION_MS = 160
 
@@ -165,7 +187,8 @@ function gestureChange(g: Gesture, env: DiagramEnv, layout: DiagramLayout): (() 
     case 'move':
       return g.moved ? () => moveSelection(env, g.ids, g.dx, g.dy, g.recontain ? { container: g.container } : undefined, layout, { alone: g.alone }) : null
     case 'resize':
-      return g.rect !== g.box ? () => resizeNode(env, g.id, g.rect) : null
+      // The original box is passed too, so the hooks (text scaling) run in the live preview as well.
+      return g.rect !== g.box ? () => resizeNode(env, g.id, g.rect, g.box) : null
     case 'divider':
       return g.moved ? () => resizeSubView(env, g.divider.viewId, g.y - g.divider.top) : null
     case 'edge-shift':
@@ -193,12 +216,9 @@ function gestureChange(g: Gesture, env: DiagramEnv, layout: DiagramLayout): (() 
       return g.moved && labelViewId ? () => moveEdgeLabel(env, layout, g.edgeId, labelViewId, g.current) : null
     }
     case 'create-node':
-      // A drawn rectangle shows the new element itself; where it cannot be placed, the outline stays.
-      return g.rect.width >= 4 || g.rect.height >= 4
-        ? () => {
-            if (!createNodeAt(env, layout, g.kind as never, g.rect)) throw new Error(`${g.kind} cannot be placed here`)
-          }
-        : null
+      // No live layout while drawing: the outline follows the pointer, and the element is placed on release.
+      // A dry run per frame re-laid-out and re-rendered the whole diagram, which made the drag jump.
+      return null
     default:
       return null
   }
@@ -221,17 +241,27 @@ function edgeMidBox(points: readonly Point[]): Rect {
   return { left: a.x - 60, top: a.y - 10, width: 120, height: 20 }
 }
 
+const NUDGE_CODES: Record<string, [number, number]> = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }
+
 export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
-  const { diagramId, tool, onToolUsed, zoom: targetZoom, onZoomChange, showGrid, snapToGrid, onNotify, defaultFontSize } = props
-  const grid = sanitizeGridSize(props.gridSize ?? GRID.size)
+  const { diagramId, tool, onToolUsed, onToolExit, zoom: targetZoom, onZoomChange, showGrid, snapToGrid, onNotify, defaultFontSize } = props
+  const baseGrid = sanitizeGridSize(props.gridSize ?? GRID.size)
   /** The zoom drawn: follows `targetZoom` with a short transition (see the zoom effect below). */
   const [zoom, setShownZoom] = useState(targetZoom)
   const engine = useProjectStore((s) => s.engine)
   const repository = useProjectStore((s) => s.repository)
   const version = useProjectStore((s) => s.version)
+  /** Lays the diagram out again without a model change (the letter size frozen while an edit was open is released). */
+  const refreshLayout = (): void => projectStore.setState((s) => ({ version: s.version + 1 }))
   const selectedViewIds = useProjectStore((s) => s.selectedViewIds)
   const select = useProjectStore((s) => s.select)
   const openDiagram = useProjectStore((s) => s.openDiagram)
+  /** The diagram inside a block that opens (its own inner space), or null. */
+  const innerDiagramOf = (viewId: string): Diagram | null => {
+    const view = repository.get(viewId) as View | undefined
+    const target = view ? nodeNotationFor(view).openTarget?.(view) : null
+    return target && isKindOf(target, 'Diagram') ? target : null
+  }
   const measurer = getTextMeasurer()
   const gridId = useId().replace(/:/g, '')
 
@@ -261,19 +291,47 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     [engine, diagram, measurer, defaultFontSize]
   )
 
+  // An infinite canvas (Simple Space) has no scrollbars: the view is panned freely, in any direction, and
+  // the snapping step follows the zoom so a block snaps by about the same amount on screen at any zoom.
+  const infinite = env ? hooksFor(env.diagram)?.infinite === true : false
+  const grid = infinite ? scaledGrid(baseGrid, targetZoom) : baseGrid
+  const [pan, setPan] = useState<Point>({ x: -40, y: -40 })
+  const panRef = useRef<Point>({ x: -40, y: -40 })
+
   // ---- Refs for event handlers (always current values).
   const scrollRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const spaceDown = useRef(false)
-  const live = useRef({ zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify })
-  live.current = { zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify }
+  const readOnly = props.readOnly === true
+  const doubleClickEnters = props.doubleClickEnters !== false
+  const live = useRef({ zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite, readOnly, doubleClickEnters })
+  live.current = { zoom, targetZoom, layout, selected, selectedSet, env, tool, snapToGrid, grid, onNotify, infinite, readOnly, doubleClickEnters }
+  /** The view's offset in screen pixels: the scroll position, or the free pan of an infinite canvas. */
+  const getScroll = useCallback((): Point => {
+    if (live.current.infinite) return panRef.current
+    const el = scrollRef.current
+    return el ? { x: el.scrollLeft, y: el.scrollTop } : { x: 0, y: 0 }
+  }, [])
+  const setScroll = useCallback((x: number, y: number): void => {
+    if (live.current.infinite) {
+      panRef.current = { x, y }
+      setPan({ x, y })
+      return
+    }
+    const el = scrollRef.current
+    if (!el) return
+    el.scrollLeft = Math.max(0, x)
+    el.scrollTop = Math.max(0, y)
+  }, [])
   /** Reports why a gesture was refused (see `onNotify`). */
   const notify = useCallback((reason: string): void => live.current.onNotify?.(reason), [])
 
   const [preview, setPreview] = useState<DragPreview | null>(null)
   /** While dragging: the diagram as it will be when the gesture is released (see `scheduleLive`). */
   const [liveLayout, setLiveLayout] = useState<DiagramLayout | null>(null)
+  /** The layout of the text being typed (the view grows with it), for the commit. */
+  const typedLayout = useRef<DiagramLayout | null>(null)
   const liveFrame = useRef<number | null>(null)
   const liveFallback = useRef<DragPreview | null>(null)
   const [cursor, setCursor] = useState<string>('default')
@@ -308,6 +366,29 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const longCanvas = env ? hooksFor(env.diagram)?.longCanvas === true : false
   const canvasHeight = (longCanvas ? longCanvasExtent : canvasExtent)(bounds ? bounds.top + bounds.height : 0, viewport.height, zoom)
 
+  // What is created on an infinite canvas looks the same size on screen at any zoom.
+  useEffect(() => {
+    setCreationScale(infinite ? Number((1 / targetZoom).toPrecision(3)) : 1)
+    return () => setCreationScale(1)
+  }, [infinite, targetZoom])
+
+  // The zoom range of the diagram type (Simple Space zooms far in and out) holds while it is on screen.
+  const limitsOf = env ? hooksFor(env.diagram)?.zoomLimits : undefined
+  useLayoutEffect(() => {
+    setZoomLimits(limitsOf)
+    return () => setZoomLimits(undefined)
+  }, [limitsOf])
+
+  // An infinite canvas opens on its content (once per diagram).
+  const panned = useRef<string | null>(null)
+  useEffect(() => {
+    if (!infinite || panned.current === diagramId || !layout) return
+    panned.current = diagramId
+    const b = layout.bounds
+    if (b) setScroll(b.left * live.current.zoom - FIT_MARGIN, b.top * live.current.zoom - FIT_MARGIN)
+    else setScroll(-FIT_MARGIN, -FIT_MARGIN)
+  }, [infinite, diagramId, layout, setScroll])
+
   // A long canvas (RAD) opened without a zoom of its own fits the width of its roles, once.
   const fitted = useRef(false)
   useEffect(() => {
@@ -327,7 +408,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     const svg = svgRef.current
     const r = svg?.getBoundingClientRect()
     const z = live.current.zoom
-    return r ? { x: (clientX - r.left) / z, y: (clientY - r.top) / z } : { x: 0, y: 0 }
+    const pan0 = live.current.infinite ? panRef.current : { x: 0, y: 0 }
+    return r ? { x: (clientX - r.left + pan0.x) / z, y: (clientY - r.top + pan0.y) / z } : { x: 0, y: 0 }
   }, [])
 
   const snapValue = useCallback((v: number): number => (live.current.snapToGrid ? snap(v, live.current.grid) : Math.round(v)), [])
@@ -342,11 +424,12 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       const z = live.current.zoom
       const target = clampZoom(next)
       if (!el || target === live.current.targetZoom) return
-      pendingScroll.current = { anchor: { x: (el.scrollLeft + screen.x) / z, y: (el.scrollTop + screen.y) / z }, screen }
+      const at = getScroll()
+      pendingScroll.current = { anchor: { x: (at.x + screen.x) / z, y: (at.y + screen.y) / z }, screen }
       zoomImmediately.current = !animate
       onZoomChange(target)
     },
-    [onZoomChange]
+    [onZoomChange, getScroll]
   )
 
   // Zoom transition: the drawn zoom eases toward the target; a new target restarts from where it is.
@@ -371,13 +454,11 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   // Keeps the anchored point under the same screen point on every frame of the transition.
   useLayoutEffect(() => {
-    const el = scrollRef.current
     const p = pendingScroll.current
-    if (!el || !p) return
+    if (!p) return
     if (zoom === live.current.targetZoom) pendingScroll.current = null
-    el.scrollLeft = Math.max(0, p.anchor.x * zoom - p.screen.x)
-    el.scrollTop = Math.max(0, p.anchor.y * zoom - p.screen.y)
-  }, [zoom])
+    setScroll(p.anchor.x * zoom - p.screen.x, p.anchor.y * zoom - p.screen.y)
+  }, [zoom, setScroll])
 
   // Scrolls a view revealed from elsewhere (Model Explorer, Select in Diagram) into view.
   useLayoutEffect(() => {
@@ -394,18 +475,26 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     const top = box.top * z
     const right = (box.left + box.width) * z
     const bottom = (box.top + box.height) * z
-    const visible = left >= el.scrollLeft && top >= el.scrollTop && right <= el.scrollLeft + el.clientWidth && bottom <= el.scrollTop + el.clientHeight
+    const at = getScroll()
+    const visible = left >= at.x && top >= at.y && right <= at.x + el.clientWidth && bottom <= at.y + el.clientHeight
     if (visible) return
-    el.scrollLeft = Math.max(0, (left + right) / 2 - el.clientWidth / 2)
-    el.scrollTop = Math.max(0, (top + bottom) / 2 - el.clientHeight / 2)
-  }, [layout, selectedViewIds, zoom])
+    setScroll((left + right) / 2 - el.clientWidth / 2, (top + bottom) / 2 - el.clientHeight / 2)
+  }, [layout, selectedViewIds, zoom, getScroll, setScroll])
 
   // Ctrl/Cmd + wheel zoom around the cursor (non-passive listener so the page does not zoom/scroll).
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
     const onWheel = (e: WheelEvent): void => {
-      if (!e.ctrlKey && !e.metaKey) return
+      if (!e.ctrlKey && !e.metaKey) {
+        // An infinite canvas has no scrollbars: the wheel and the trackpad pan it.
+        if (live.current.infinite) {
+          e.preventDefault()
+          const at = getScroll()
+          setScroll(at.x + e.deltaX, at.y + e.deltaY)
+        }
+        return
+      }
       e.preventDefault()
       const rect = el.getBoundingClientRect()
       // From the target, so quick wheel steps accumulate while the transition runs.
@@ -417,11 +506,36 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [zoomAround])
+  }, [zoomAround, getScroll, setScroll])
 
   // ---- Quick edit.
-  const openRegion = useCallback((viewId: string, region: EditRegion) => {
-    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true })
+  /** The field a text target edits (a title is the name), or null for other targets. */
+  const textFieldOf = (t: EditTarget): string | null => (t.kind === 'field' ? t.field : t.kind === 'custom' ? 'name' : null)
+  /** Whether typing this target makes its node grow (a Simple Space block, see `growsWithText`). */
+  const growsWhileTyped = (target: EditTarget): boolean => {
+    const en = live.current.env
+    return en !== null && hooksFor(en.diagram)?.growsWithText === true && textFieldOf(target) !== null
+  }
+  const openRegion = useCallback((viewId: string, region: EditRegion, caret?: number) => {
+    // A text typed now keeps the letter size it has now (it grows the block instead of changing size).
+    // The letter the typing keeps is the view's own size (the region's font may already be fitted to the block).
+    const en = live.current.env
+    const field = textFieldOf(region.target)
+    if (en && field !== null && hooksFor(en.diagram)?.growsWithText === true) {
+      const own = (repository.get(viewId) as unknown as { font?: { size?: number } } | undefined)?.font?.size
+      freezeTextSize(viewId, typeof own === 'number' ? own : DEFAULT_FONT.size)
+      // The block is laid out at once as it is typed (the frozen size, the open field): the hint of an empty text, the
+      // caret and the first letter all have the size, place and line height the typing keeps (nothing jumps at the first key).
+      setLiveText(viewId, field, region.text)
+      const next = previewLayout(en, () => undefined, previousLayout.current)
+      const key = JSON.stringify(region.target)
+      const typed = next?.nodes.get(viewId)?.regions.find((r) => JSON.stringify(r.target) === key)
+      if (next && typed) {
+        setLiveLayout(next)
+        region = { ...region, box: typed.box, font: typed.font, ...(typed.lineHeight ? { lineHeight: typed.lineHeight } : {}) }
+      }
+    }
+    setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}), ...(region.enterNext ? { enterNext: true } : {}), ...(region.lineHeight ? { lineHeight: region.lineHeight } : {}), ...(caret !== undefined ? { caret } : {}) })
   }, [])
 
   const openQuickEdit = useCallback(
@@ -467,14 +581,55 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   const regionsInOrder = useCallback((viewId: string): EditRegion[] => live.current.layout?.nodes.get(viewId)?.regions.slice() ?? [], [])
 
+  /** Each key typed in place: the view grows to hold the text (the layout reads the typed text, at the frozen size). */
+  const onTextChange = useCallback(
+    (text: string): void => {
+      const cur = editing
+      const en = live.current.env
+      if (!cur || !en || !growsWhileTyped(cur.target)) return
+      setLiveText(cur.viewId, textFieldOf(cur.target) ?? 'name', text)
+      const next = previewLayout(en, () => undefined, previousLayout.current)
+      if (!next) return
+      typedLayout.current = next
+      setLiveLayout(next)
+      // The edit box follows the view (the text is centered in it).
+      const key = JSON.stringify(cur.target)
+      const region = next.nodes.get(cur.viewId)?.regions.find((r) => JSON.stringify(r.target) === key)
+      if (region) setEditing((prev) => (prev && prev.viewId === cur.viewId && JSON.stringify(prev.target) === key ? { ...prev, box: region.box } : prev))
+    },
+    [editing]
+  )
+
   const commitEdit = useCallback(
     (text: string, action: QuickEditAction): boolean => {
       const current = editing
       if (!current) return true
       const unchanged = text === current.text
-      if (!unchanged && !applyQuickEdit(engine, current.target, text)) return false
+      // The height the typed text needed (the view keeps it: it does not shrink back on the commit).
+      const typed = growsWhileTyped(current.target) ? typedLayout.current?.nodes.get(current.viewId)?.box : undefined
+      const typedNodeRegions = typedLayout.current?.nodes.get(current.viewId)?.regions
+      stopLive()
+      typedLayout.current = null
+      endLiveText(current.viewId)
+      if (unchanged && !typed) refreshLayout()
+      if (!unchanged || typed) {
+        // The text and the height are one operation: one undo.
+        let applied = true
+        engine.transact(unchanged ? 'Resize' : 'Edit Text', () => {
+          if (!unchanged && !applyQuickEdit(engine, current.target, text)) {
+            applied = false
+            return
+          }
+          if (!unchanged && live.current.env) hooksFor(live.current.env.diagram)?.quickEditApplied?.(live.current.env, current.viewId, current.target, current.text, text)
+          const grown = repository.get(current.viewId) as (View & { left: number; top: number; width: number; height: number }) | undefined
+          if (typed && live.current.env && grown && (typed.height > grown.height || typed.width > grown.width)) resizeNode(live.current.env, grown._id, { left: grown.left, top: grown.top, width: Math.max(grown.width, typed.width), height: Math.max(grown.height, typed.height) })
+        })
+        if (!applied) return false
+      }
       setEditing(null)
       const target = current.target
+      // The regions of the text as it was typed (the committed layout does not have it yet).
+      const typedRegions = typed === undefined ? undefined : typedNodeRegions
       const view = repository.get(current.viewId) as View | undefined
       const classifierId = 'classifierId' in target ? target.classifierId : target.kind === 'name' && isKindOf(view?.model, 'UMLClassifier') ? view?.model?._id : undefined
       const classifier = classifierId ? repository.get(classifierId) : undefined
@@ -497,11 +652,13 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         })
         if (added.el) requestEdit(current.viewId, added.el._id)
       } else if (action === 'previous' || action === 'next') {
-        const regions = regionsInOrder(current.viewId)
+        const regions = typedRegions ?? regionsInOrder(current.viewId)
         const key = (t: EditTarget): string => ('elementId' in t ? t.elementId : t.viewId)
         const i = regions.findIndex((r) => key(r.target) === key(target))
         const next = regions[i + (action === 'next' ? 1 : -1)]
-        if (next && 'elementId' in next.target) requestEdit(current.viewId, next.target.elementId)
+        // Regions of one element (a Simple Space title and its paragraph) are opened by region, not by element.
+        const sameElement = next !== undefined && 'elementId' in next.target && 'elementId' in target && next.target.elementId === target.elementId
+        if (next && 'elementId' in next.target && !sameElement) requestEdit(current.viewId, next.target.elementId)
         else if (next) openRegion(current.viewId, next)
       }
       scrollRef.current?.focus({ preventScroll: true })
@@ -511,18 +668,49 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   )
 
   const cancelEdit = useCallback(() => {
+    stopLive()
+    typedLayout.current = null
+    if (editing) endLiveText(editing.viewId)
+    refreshLayout()
     setEditing(null)
     scrollRef.current?.focus({ preventScroll: true })
-  }, [])
+  }, [editing])
 
   // ---- Active editor handle (commands: fit, paste position, quick edit, zoom).
+  /** The picture placer of the last render (the handle is made before it, once). */
+  const pictureRef = useRef<((file: Blob, at: Point | null) => Promise<void>) | null>(null)
   const handle = useMemo<EditorHandle>(
     () => ({
       diagramId,
       viewportCenter() {
         const el = scrollRef.current
         const z = live.current.zoom
-        return el ? { x: (el.scrollLeft + el.clientWidth / 2) / z, y: (el.scrollTop + el.clientHeight / 2) / z } : { x: 200, y: 200 }
+        const at = getScroll()
+        return el ? { x: (at.x + el.clientWidth / 2) / z, y: (at.y + el.clientHeight / 2) / z } : { x: 200, y: 200 }
+      },
+      viewport() {
+        const el = scrollRef.current
+        const z = live.current.zoom
+        const at = getScroll()
+        const rect = el ? { left: at.x / z, top: at.y / z, width: el.clientWidth / z, height: el.clientHeight / z } : { left: 0, top: 0, width: 400, height: 400 }
+        return { rect, zoom: z }
+      },
+      zoomToView(viewId: string) {
+        const el = scrollRef.current
+        const node = live.current.layout?.nodes.get(viewId)
+        if (!el || !node) return
+        const made = (repository.get(viewId) as { scale?: unknown } | undefined)?.scale
+        const target = clampZoom(typeof made === 'number' && made > 0 ? 1 / made : 1)
+        const box = node.box
+        const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+        const screen = { x: el.clientWidth / 2, y: el.clientHeight / 2 }
+        if (target === live.current.targetZoom) {
+          pendingScroll.current = null
+          setScroll(center.x * target - screen.x, center.y * target - screen.y)
+          return
+        }
+        pendingScroll.current = { anchor: center, screen }
+        onZoomChange(target)
       },
       zoomKeepingCenter(next: number) {
         const el = scrollRef.current
@@ -532,6 +720,14 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         const el = scrollRef.current
         const b = live.current.layout?.bounds
         if (!el || !b) return
+        if (live.current.infinite) {
+          // Fit the content, wherever it is, with a margin around it.
+          const z = clampZoom(Math.min(1, (el.clientWidth - 2 * FIT_MARGIN) / Math.max(1, b.width), (el.clientHeight - 2 * FIT_MARGIN) / Math.max(1, b.height)))
+          pendingScroll.current = { anchor: { x: b.left - FIT_MARGIN / z, y: b.top - FIT_MARGIN / z }, screen: { x: 0, y: 0 } }
+          if (z === live.current.targetZoom) setScroll(b.left * z - FIT_MARGIN, b.top * z - FIT_MARGIN)
+          else onZoomChange(z)
+          return
+        }
         const z = clampZoom(Math.min(1, (el.clientWidth - 20) / (b.left + b.width + CANVAS_FIT_PADDING), (el.clientHeight - 20) / (b.top + b.height + CANVAS_FIT_PADDING)))
         pendingScroll.current = { anchor: { x: 0, y: 0 }, screen: { x: 0, y: 0 } }
         if (z === live.current.targetZoom) {
@@ -544,9 +740,16 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       },
       focus() {
         scrollRef.current?.focus({ preventScroll: true })
+      },
+      acceptsPictures() {
+        const en = live.current.env
+        return en !== null && hooksFor(en.diagram)?.addPicture !== undefined
+      },
+      pasteImage(file: Blob) {
+        void pictureRef.current?.(file, null)
       }
     }),
-    [diagramId, zoomAround, onZoomChange, openQuickEdit]
+    [diagramId, zoomAround, onZoomChange, openQuickEdit, getScroll, setScroll, repository]
   )
 
   useEffect(() => {
@@ -618,7 +821,11 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   // ---- Pointer handling.
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>): void => {
-    const { layout: l, env: en, selectedSet: sel, selected: selIds, tool: t, zoom: z } = live.current
+    const { env: en, selectedSet: sel, selected: selIds, tool: t, zoom: z } = live.current
+    // While a text is typed, what is drawn is the typed layout (a block grown by the typing): the press is
+    // read against it, so the handles of the grown block are where they are seen. (The focus taken below
+    // closes the edit, which keeps the grown size.)
+    const l = typedLayout.current ?? live.current.layout
     if (!l || !en) return
     scrollRef.current?.focus({ preventScroll: true })
     setActiveEditor(handle)
@@ -629,7 +836,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     // Pan: middle button, Space+drag, or Mod+drag on empty canvas.
     const hit = hitTestDiagram(l, p, { selected: sel, zoom: z })
     if (e.button === 1 || (e.button === 0 && (spaceDown.current || (mod && !hit && !t)))) {
-      if (el) gesture.current = { type: 'pan', startClient: { x: e.clientX, y: e.clientY }, scroll: { x: el.scrollLeft, y: el.scrollTop } }
+      if (el) gesture.current = { type: 'pan', startClient: { x: e.clientX, y: e.clientY }, scroll: getScroll() }
       e.currentTarget.setPointerCapture(e.pointerId)
       e.preventDefault()
       return
@@ -645,10 +852,30 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       return
     }
     if (e.button !== 0) return
+    if (live.current.readOnly) {
+      // Reader view: a click selects; a double-click opens a block (see onDoubleClick). Nothing is dragged or created.
+      setSelection(hit?.kind === 'node' ? [hit.viewId] : [])
+      return
+    }
+    if (mod && !t && !live.current.doubleClickEnters && hit?.kind === 'node') {
+      // Simple Space editor: Ctrl/Cmd+click enters a block (a double-click edits its text instead).
+      const inner = innerDiagramOf(hit.viewId)
+      if (inner) {
+        markEnterGesture()
+        openDiagram(inner._id)
+        return
+      }
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
 
     if (t) {
       if (isNodeKind(t.kind)) {
+        // A click on an existing block selects it and leaves a node tool (even a locked one): new blocks go on empty canvas only.
+        if (hit?.kind === 'node') {
+          onToolExit?.()
+          setSelection([hit.viewId])
+          return
+        }
         const start = { x: snapValue(p.x), y: snapValue(p.y) }
         gesture.current = { type: 'create-node', start, kind: t.kind, rect: { left: start.x, top: start.y, width: 0, height: 0 } }
       } else if (t.freeEnd === 'tail') {
@@ -659,6 +886,15 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         const hooks = hooksFor(en.diagram)
         const pickedId = hooks?.pickEnd ? hooks.pickEnd(l, p, t) : null
         const target = hooks?.pickEnd ? (pickedId ? { viewId: pickedId } : null) : hitTestDiagram(l, p, { selected: new Set(), zoom: z, nodesOnly: true })
+        // A line tool pressed on a line starts a branch from it (the line is not selected or moved).
+        const lineId = !target && hooks?.pickReconnect ? hooks.pickReconnect(l, p) : null
+        const line = lineId ? l.edges.get(lineId) : undefined
+        const joinAt = line ? junctionOn(line.points, p) : null
+        if (lineId && joinAt) {
+          gesture.current = { type: 'create-edge', start: p, tool: t, tailId: lineId, from: joinAt, path: [p] }
+          setPreview({ kind: 'line', from: joinAt, to: p })
+          return
+        }
         if (!target && hooks?.freeEnds?.(t)) {
           // Line tools that may start on empty canvas (IDEF0 boundary arrows).
           gesture.current = { type: 'create-edge', start: p, tool: t, tailId: '', from: p, path: [p] }
@@ -813,10 +1049,26 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     }
   }
 
+  /** Where a branch would join the line under `p`, while a Line or Arrow tool is active (null on blocks and empty canvas). */
+  const joinPointAt = (l: DiagramLayout, p: Point, t: ToolSpec): Point | null => {
+    if (isNodeKind(t.kind)) return null
+    const hooks = live.current.env ? hooksFor(live.current.env.diagram) : undefined
+    if (!hooks?.pickReconnect) return null
+    if (hitTestDiagram(l, p, { selected: new Set(), zoom: live.current.zoom, nodesOnly: true })) return null
+    const id = hooks.pickReconnect(l, p)
+    const line = id ? l.edges.get(id) : undefined
+    return line ? junctionOn(line.points, p) : null
+  }
+
   const updateHoverCursor = (p: Point): void => {
     const { layout: l, selectedSet: sel, zoom: z, tool: t } = live.current
     if (!l) return
-    if (t) return setCursor('crosshair')
+    if (t) {
+      setCursor('crosshair')
+      const join = joinPointAt(l, p, t)
+      setPreview((prev) => (join ? { kind: 'snap', point: join } : prev?.kind === 'snap' ? null : prev))
+      return
+    }
     if (spaceDown.current) return setCursor('grab')
     const hit = hitTestDiagram(l, p, { selected: sel, zoom: z })
     let c = 'default'
@@ -846,11 +1098,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     if (!l || !en) return
     switch (g.type) {
       case 'pan': {
-        const el = scrollRef.current
-        if (el) {
-          el.scrollLeft = g.scroll.x - (e.clientX - g.startClient.x)
-          el.scrollTop = g.scroll.y - (e.clientY - g.startClient.y)
-        }
+        setScroll(g.scroll.x - (e.clientX - g.startClient.x), g.scroll.y - (e.clientY - g.startClient.y))
         return
       }
       case 'click':
@@ -914,10 +1162,27 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         if (g.rect.width > 0 || g.rect.height > 0) scheduleLive({ kind: 'boxes', rects: [g.rect] })
         return
       }
-      case 'create-edge':
+      case 'create-edge': {
         g.path.push(p)
+        const line = g.tailId ? l.edges.get(g.tailId) : undefined
+        if (line) {
+          // A branch: its start stays on the line; over a block it goes straight to that block.
+          const block = hitTestDiagram(l, p, { selected: new Set(), zoom: live.current.zoom, nodesOnly: true })
+          const box = block ? l.nodes.get(block.viewId)?.box : undefined
+          if (box) {
+            const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+            const from = junctionOn(line.points, center) ?? g.from
+            const to = { x: from.x, y: from.y < box.top ? box.top : box.top + box.height }
+            setPreview({ kind: 'branch', from, to, target: box })
+            return
+          }
+          const from = junctionOn(line.points, p) ?? g.from
+          setPreview({ kind: 'line', from, to: p })
+          return
+        }
         setPreview({ kind: 'line', from: g.from, to: p })
         return
+      }
       case 'vertex': {
         if (!g.moved && Math.hypot(p.x - g.start.x, p.y - g.start.y) * live.current.zoom < DRAG_THRESHOLD) return
         g.moved = true
@@ -991,7 +1256,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         return
       }
       case 'resize':
-        if (g.rect !== g.box) resizeNode(en, g.id, g.rect)
+        if (g.rect !== g.box) resizeNode(en, g.id, g.rect, g.box)
         return
       case 'divider':
         if (g.moved) resizeSubView(en, g.divider.viewId, g.y - g.divider.top)
@@ -1075,6 +1340,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         if (g.end) {
           const targetId = reconnectTarget(en, l, p, live.current.zoom)
           if (targetId) reconnectEnd(en, g.edgeId, g.end, targetId, p, notify)
+          else hooksFor(en.diagram)?.detachEnd?.(en, g.edgeId, g.end, p)
           return
         }
         setEdgeVertices(en, g.edgeId, g.points)
@@ -1094,11 +1360,26 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     }
   }
 
+  /** A text edited in place opens with the caret on the character under the pointer (at its end when none is). */
+  const caretUnder = (viewId: string, region: EditRegion, clientX: number, clientY: number): number | undefined => {
+    if (!region.inPlace) return undefined
+    const field = textFieldOf(region.target)
+    if (field !== 'name' && field !== 'body') return undefined
+    return offsetAtPoint(drawnRowsOf(viewId, field), clientX, clientY) ?? region.text.length
+  }
   const onDoubleClick = (e: React.MouseEvent<SVGSVGElement>): void => {
     const { layout: l, env: en, selectedSet: sel, zoom: z, tool: t } = live.current
     if (!l || !en || t) return
     const p = toDiagram(e.clientX, e.clientY)
     const hit: DiagramHit | null = hitTestDiagram(l, p, { selected: sel, zoom: z })
+    if (live.current.readOnly) {
+      // Reader view: a double-click enters a block; nothing else can change.
+      if (hit?.kind === 'node') {
+        const inner = innerDiagramOf(hit.viewId)
+        if (inner) openDiagram(inner._id)
+      }
+      return
+    }
     if (!hit) {
       // The empty role name / multiplicity slot of an (unselected) association end.
       const slot = edgeSlotAt(l, p)
@@ -1107,6 +1388,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         openRegion(slot.viewId, slot.region)
         return
       }
+      if (hooksFor(en.diagram)?.freeText === false) return
       const id = createTextAt(en, { x: snapValue(p.x), y: snapValue(p.y) })
       if (id) {
         setSelection([id])
@@ -1118,12 +1400,12 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       // Nodes that refer to something (interaction overview nodes) open their target instead.
       const nodeView = repository.get(hit.viewId) as View | undefined
       const target = nodeView ? nodeNotationFor(nodeView).openTarget?.(nodeView) : null
-      if (target && !hit.region) {
+      if (target && !hit.region && live.current.doubleClickEnters) {
         if (isKindOf(target, 'Diagram')) openDiagram(target._id)
         else select({ elements: [target._id] })
         return
       }
-      if (hit.region) openRegion(hit.viewId, hit.region)
+      if (hit.region) openRegion(hit.viewId, hit.region, caretUnder(hit.viewId, hit.region, e.clientX, e.clientY))
       else openQuickEdit(hit.viewId)
     } else if (hit.kind === 'edge-label') {
       const label = hit.label
@@ -1150,6 +1432,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       e.preventDefault()
       return
     }
+    if (live.current.readOnly) return
     if (e.key === 'Escape') {
       if (gesture.current) {
         gesture.current = null
@@ -1173,6 +1456,14 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       e.preventDefault()
       return
     }
+    // Simple Space: Alt+W/A/S/D nudge too, so the whole keyboard stays under the left hand.
+    const wasd = e.altKey && !e.ctrlKey && !e.metaKey && hooksFor(en.diagram)?.arrowsNavigate ? NUDGE_CODES[e.code] : undefined
+    if (wasd && selIds.length > 0) {
+      const step = e.shiftKey ? live.current.grid : 1
+      moveSelection(en, selIds, wasd[0] * step, wasd[1] * step, undefined, l)
+      e.preventDefault()
+      return
+    }
     switch (e.key) {
       case 'Delete':
       case 'Backspace':
@@ -1183,6 +1474,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
       case 'ArrowUp':
       case 'ArrowDown': {
         if (selIds.length === 0) return
+        // Where the arrows are the diagram's own navigation (Simple Space), Alt+arrow nudges.
+        if (hooksFor(en.diagram)?.arrowsNavigate && !e.altKey) return
         const step = e.shiftKey ? live.current.grid : 1
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
         const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
@@ -1224,8 +1517,45 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const width = canvasWidth * zoom
   const height = canvasHeight * zoom
   const { SvgOverlay, HtmlOverlay } = (env && hooksFor(env.diagram)) || {}
-  const lineSpacing = gridLineSpacing(grid)
+  const lineSpacing = infinite ? infiniteLineSpacing(zoom) : gridLineSpacing(grid)
   const effectiveCursor = gesture.current?.type === 'pan' ? 'grabbing' : tool ? 'crosshair' : cursor
+
+  // ---- Pictures: pasted (Cmd/Ctrl+V) or dropped from another app, where the diagram type takes them.
+  const takesPictures = (): boolean => {
+    const en = live.current.env
+    return en !== null && hooksFor(en.diagram)?.addPicture !== undefined
+  }
+  const placePicture = async (file: Blob, at: Point | null): Promise<void> => {
+    const en = live.current.env
+    const hooks = en ? hooksFor(en.diagram) : undefined
+    if (!en || !hooks?.addPicture) return
+    const picture = await preparePicture(file, PICTURE_MAX_BYTES)
+    if (!picture) return notify('That is not a picture, or it is too large to keep in the file.')
+    const el = scrollRef.current
+    const z = live.current.zoom
+    const at0 = getScroll()
+    // Without a place (pasted), the picture goes to the middle of the visible area.
+    const center = at ?? (el ? { x: (at0.x + el.clientWidth / 2) / z, y: (at0.y + el.clientHeight / 2) / z } : { x: 0, y: 0 })
+    const current = live.current.layout
+    if (!current) return
+    const id = hooks.addPicture(en, current, picture.url, center, picture)
+    if (id) setSelection([id])
+    else notify('A picture cannot go here.')
+  }
+  // Pasting is the Paste command's (it reads the clipboard): it calls `pasteImage` for a picture.
+  pictureRef.current = placePicture
+  const onDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
+    if (!takesPictures() || !Array.from(e.dataTransfer.types).includes('Files')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+  const onDrop = (e: React.DragEvent<HTMLDivElement>): void => {
+    if (!takesPictures()) return
+    const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'))
+    if (!file) return
+    e.preventDefault()
+    void placePicture(file, toDiagram(e.clientX, e.clientY))
+  }
 
   const palette = canvasPalette(props.canvas ?? 'light')
 
@@ -1238,16 +1568,18 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         tabIndex={0}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
         onFocus={() => setActiveEditor(handle)}
         // The Space key-up is lost when the focus leaves (another app, a panel): stop panning then.
         onBlur={releaseSpace}
-        style={{ position: 'relative', overflow: 'auto', width: '100%', height: '100%', outline: 'none', background: palette.background }}
+        style={{ position: 'relative', overflow: infinite ? 'hidden' : 'auto', width: '100%', height: '100%', outline: 'none', background: palette.background }}
       >
-        <div style={{ position: 'relative', width, height }}>
+        <div style={{ position: 'relative', width: infinite ? viewport.width : width, height: infinite ? viewport.height : height }}>
           <svg
             ref={svgRef}
-            width={width}
-            height={height}
+            width={infinite ? viewport.width : width}
+            height={infinite ? viewport.height : height}
             style={{ display: 'block', cursor: effectiveCursor, userSelect: 'none' }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -1255,7 +1587,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
             onPointerCancel={(e) => finishGesture(e, true)}
             onDoubleClick={onDoubleClick}
           >
-            <g transform={`scale(${zoom})`}>
+            <g transform={infinite ? `scale(${zoom}) translate(${-pan.x / zoom} ${-pan.y / zoom})` : `scale(${zoom})`}>
               {showGrid && (
                 <>
                   <defs>
@@ -1268,7 +1600,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
                       />
                     </pattern>
                   </defs>
-                  <rect x={0} y={0} width={canvasWidth} height={canvasHeight} fill={`url(#${gridId})`} pointerEvents="none" />
+                  <rect x={infinite ? pan.x / zoom : 0} y={infinite ? pan.y / zoom : 0} width={infinite ? viewport.width / zoom : canvasWidth} height={infinite ? viewport.height / zoom : canvasHeight} fill={`url(#${gridId})`} pointerEvents="none" />
                 </>
               )}
               <DiagramContent layout={liveLayout ?? layout} />
@@ -1278,8 +1610,10 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
               {SvgOverlay && env && <SvgOverlay env={env} layout={liveLayout ?? layout} zoom={zoom} notify={notify} />}
             </g>
           </svg>
-          {editing && <QuickEditor key={`${editing.viewId}:${JSON.stringify(editing.target)}`} state={editing} zoom={zoom} onCommit={commitEdit} onCancel={cancelEdit} />}
-          {HtmlOverlay && env && <HtmlOverlay env={env} layout={layout} zoom={zoom} notify={notify} />}
+          <div style={infinite ? { position: 'absolute', left: -pan.x, top: -pan.y } : undefined}>
+            {editing && <QuickEditor key={`${editing.viewId}:${JSON.stringify(editing.target)}`} state={editing} zoom={zoom} onCommit={commitEdit} onCancel={cancelEdit} onTextChange={onTextChange} />}
+            {HtmlOverlay && env && <HtmlOverlay env={env} layout={layout} zoom={zoom} notify={notify} />}
+          </div>
         </div>
       </div>
     </CanvasContext.Provider>

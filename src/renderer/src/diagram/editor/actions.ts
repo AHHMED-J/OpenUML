@@ -43,7 +43,7 @@ import {
 } from '../core'
 import type { ComponentType } from 'react'
 import { computeDiagramLayout } from '../layout/layoutDiagram'
-import type { DiagramLayout, NodeLayout } from '../layout/types'
+import type { DiagramLayout, EditTarget, NodeLayout } from '../layout/types'
 import { edgeNotationFor, nodeNotationFor, type ContainerBehavior } from '../render/registry'
 import { connectionRefusal, placementRefusal, readableName, reconnectRefusal, refusalReason, withArticle, type RefusalHandler } from './feedback'
 
@@ -74,10 +74,20 @@ export interface ToolSpec {
 export interface DiagramHooks {
   /** Runs inside every geometry operation of the diagram before the geometry write-back (e.g. auto-numbering). */
   normalize?(b: OperationBuilder, env: DiagramEnv): void
+  /** Places a picture (a data URL) on the canvas at `at`; returns the new view's ID, or null when it cannot go there. */
+  addPicture?(env: DiagramEnv, layout: DiagramLayout, url: string, at: Point, natural: { readonly width: number; readonly height: number }): string | null
+  /** A node was resized from `from` to `to` (inside the same operation): e.g. its text grows with it. */
+  resized?(b: OperationBuilder, env: DiagramEnv, view: NodeView, from: Rect, to: Rect): void
+  /** Typing in place makes the node grow to hold its text (the layout reads the typed text, see `liveText.ts`). */
+  growsWithText?: boolean
   /** Handles the delete gesture; returns the views it left to the default deletion. */
   deleteViews?(env: DiagramEnv, views: readonly View[]): View[]
   /** Reconnects an edge end (`at`: where it was released); `undefined` = use the default. */
   reconnect?(env: DiagramEnv, edge: EdgeView, end: 'tail' | 'head', view: View, at: Point | undefined): boolean | undefined
+  /** A text edited in place was applied: `oldText` became `newText` (for things that follow the text, such as highlights). */
+  quickEditApplied?(env: DiagramEnv, viewId: string, target: EditTarget, oldText: string, newText: string): void
+  /** An edge end dragged onto empty canvas (no block, no line): `true` when the hook detached it at `at`. */
+  detachEnd?(env: DiagramEnv, edgeId: string, end: 'tail' | 'head', at: Point): boolean
   /**
    * Creates an edge from a line gesture whose ends may be null (empty canvas); `undefined` = use the
    * default. `path` is the pointer trail of the gesture from `press` to `release`.
@@ -113,6 +123,17 @@ export interface DiagramHooks {
    * `longCanvasExtent`) and a diagram opened without a zoom of its own fits its width.
    */
   longCanvas?: boolean
+  /**
+   * A canvas without edges (Simple Space): panned freely in every direction, with negative
+   * coordinates, and what the user creates has the same size on screen at any zoom.
+   */
+  infinite?: boolean
+  /** Plain arrow keys do not nudge the selection (they are the diagram type's own navigation); Alt+arrow does. */
+  arrowsNavigate?: boolean
+  /** `false`: a double-click on the empty canvas does not create a free text (Simple Space has only blocks). */
+  freeText?: boolean
+  /** A zoom range wider than the standard 10%-300% while this diagram type is on screen. */
+  zoomLimits?: { readonly min: number; readonly max: number }
   /** Screen-only drawing over the diagram, inside the zoomed SVG group (never exported). */
   SvgOverlay?: ComponentType<OverlayProps>
   /** HTML over the canvas (popovers), positioned in diagram coordinates times `zoom`. */
@@ -201,17 +222,32 @@ export function previewLayout(env: DiagramEnv, change: () => void, previous?: Di
   }
 }
 
+/** Size of what is created, relative to the diagram: 1/zoom on an infinite canvas (so it looks the same at any zoom), else 1. */
+let creationScale = 1
+
+export function setCreationScale(scale: number): void {
+  creationScale = scale > 0 && Number.isFinite(scale) ? scale : 1
+}
+
+/** The size factor of what is created now (see `setCreationScale`). */
+export function currentCreationScale(): number {
+  return creationScale
+}
+
 /**
  * Gives the views inserted by the steps from `from` on the editor's default font size, where
  * they took the default font.
  */
 function applyDefaultFontSize(b: OperationBuilder, env: DiagramEnv, from: number): void {
-  const size = env.defaultFontSize
-  if (size === undefined || size === DEFAULT_FONT.size || !(size > 0)) return
+  const scale = creationScale
+  const size = Math.round((env.defaultFontSize ?? DEFAULT_FONT.size) * scale)
+  if (size === DEFAULT_FONT.size || !(size > 0)) return
   const repo = env.engine.repository
   const visit = (el: Elem): void => {
     const font = el['font'] as Font | undefined
     if (isKindOf(el, 'View') && font && font.size === DEFAULT_FONT.size && fieldOf(el, 'font')) b.set(el, 'font', fontWith(font, { size }))
+    // Views that scale their sizes and strokes (Simple Space) are created at the zoom's scale.
+    if (scale !== 1 && isKindOf(el, 'View') && fieldOf(el, 'scale')) b.set(el, 'scale', scale)
     for (const child of childrenOf(el)) visit(child)
   }
   for (const step of b.steps.slice(from)) {
@@ -436,10 +472,13 @@ export function resizeSubView(env: DiagramEnv, viewId: string, height: number): 
 }
 
 /** Sets a node's bounds (handles enforce the minimum size before calling). */
-export function resizeNode(env: DiagramEnv, id: string, rect: Rect): void {
+export function resizeNode(env: DiagramEnv, id: string, rect: Rect, from?: Rect): void {
   const view = env.engine.repository.get(id)
   if (!isKindOf(view, 'NodeView')) return
-  withGeometry(env, 'Resize', () => setViewBounds(env.engine, view, rect))
+  withGeometry(env, 'Resize', (b) => {
+    setViewBounds(env.engine, view, rect)
+    if (from) hooksFor(env.diagram)?.resized?.(b, env, view, from, rect)
+  })
 }
 
 /** Replaces the points of an edge (oblique edges are simplified); ends are re-attached. */
@@ -515,8 +554,11 @@ export function moveEdgeLabel(env: DiagramEnv, layout: DiagramLayout, edgeId: st
 export function deleteViews(env: DiagramEnv, ids: readonly string[], name?: string): void {
   let views = viewsById(env, ids)
   const hook = hooksFor(env.diagram)?.deleteViews
-  if (hook) views = hook(env, views)
-  if (views.length > 0) deleteFromView(env.engine, views, name)
+  // The hook's changes and the deletion are one undo step (nested transactions join the outer one).
+  env.engine.transact(name ?? 'Delete', () => {
+    if (hook) views = hook(env, views)
+    if (views.length > 0) deleteFromView(env.engine, views, name)
+  })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -608,7 +650,7 @@ export function createNodeAt(env: DiagramEnv, layout: DiagramLayout, kind: NodeK
         diagram: env.diagram,
         left,
         top,
-        ...(click ? {} : { width: rect.width, height: rect.height }),
+        ...(click ? (creationScale !== 1 && spec.size ? { width: spec.size[0] * creationScale, height: spec.size[1] * creationScale } : {}) : { width: rect.width, height: rect.height }),
         ...(covered ? { covered } : {}),
         ...(container ? { container } : {}),
         ...(ownerTarget ? { owner: ownerTarget.owner } : {})

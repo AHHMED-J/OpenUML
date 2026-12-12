@@ -47,6 +47,18 @@ export interface EditRegion {
   readonly text: string
   readonly font: Font
   readonly multiline?: boolean
+  /**
+   * Edit right where the text is: no frame, text centered in `box` in this color over `background` (which
+   * hides the text drawn underneath; Simple Space blocks).
+   */
+  readonly inPlace?: { readonly color: string; readonly background?: string }
+  /** Enter confirms and opens the next region of the view (Simple Space: title → paragraph). */
+  readonly enterNext?: boolean
+  /**
+   * Height of one line of the text in `box`, as the layout draws it. An in-place editor uses it as its line
+   * height, so its lines are the drawn lines (a different one makes the typed text scroll out of the box).
+   */
+  readonly lineHeight?: number
 }
 
 /** One line of text placed in a box. */
@@ -57,6 +69,8 @@ export interface TextLine {
   readonly font: Font
   readonly align: 'left' | 'center' | 'right'
   readonly underline?: boolean
+  /** Where the text comes from: the field and the offset of its first character (so an editor can place its caret on it). */
+  readonly source?: { readonly field: 'name' | 'body'; readonly start: number }
 }
 
 export interface NodeLayout<D = unknown> {
