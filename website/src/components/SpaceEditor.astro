@@ -1,0 +1,98 @@
+---
+/**
+ * The Simple Space editor in the browser (/simple-space/editor/ and /es/simple-space/editor/): the
+ * web build of OpenUML (public/app, from `npm run app`) loaded in this page, starting on a blank
+ * Simple Space (`<meta name="openuml-open">`; a link may pass ?open= with another file of the site,
+ * such as the example). No code of the app lives here: its script and stylesheet are the ones the
+ * web build names in public/app/index.html.
+ *
+ * Two notices over the app, neither blocking it: a trial notice with a link to the download (its X
+ * hides it for the rest of the visit) and, on screens under 900 px, a note that it works best on a
+ * computer. Their behaviour and look are files of public/simple-space (editor.js, editor.css): the
+ * page keeps the app's Content-Security-Policy, which allows no inline script or style.
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+interface Props {
+  lang: 'en' | 'es'
+}
+const { lang } = Astro.props
+const es = lang === 'es'
+
+// The build runs in website/ (the component's own URL points into the build output by then).
+const appPage = resolve(process.cwd(), 'public/app/index.html')
+const appHtml = existsSync(appPage) ? readFileSync(appPage, 'utf8') : ''
+const appScripts = [...appHtml.matchAll(/<script type="module"[^>]*\ssrc="(\/app\/[^"]+)"/g)].map((m) => m[1])
+const appStyles = [...appHtml.matchAll(/<link rel="stylesheet"[^>]*\shref="(\/app\/[^"]+)"/g)].map((m) => m[1])
+const appCsp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(appHtml)?.[1]
+if (import.meta.env.PROD && (appScripts.length === 0 || !appCsp)) {
+  throw new Error('public/app/index.html is missing or changed: run `npm run app` before building the editor pages.')
+}
+
+const SITE = 'https://openuml.org'
+const path = es ? '/es/simple-space/editor/' : '/simple-space/editor/'
+const other = es ? '/simple-space/editor/' : '/es/simple-space/editor/'
+const title = es ? 'Editor de Simple Space en el navegador | OpenUML' : 'Simple Space editor in your browser | OpenUML'
+const description = es
+  ? 'Prueba Simple Space de OpenUML en el navegador: bloques que se abren, un lienzo sin límites, notas, flechas e imágenes. Tus archivos .ssp se quedan en tu equipo.'
+  : "Try OpenUML's Simple Space in your browser: blocks you can open, a canvas without edges, notes, arrows and pictures. Your .ssp files stay on your computer."
+const imageAlt = es
+  ? 'OpenUML, una herramienta libre de modelado UML, IDEF0 y RAD'
+  : 'OpenUML, a free UML, IDEF0 and RAD modeling tool'
+const startFile = es ? '/simple-space/mi-espacio.ssp' : '/simple-space/my-space.ssp'
+const download = es ? '/es/download/' : '/download/'
+const page = es ? '/es/simple-space/' : '/simple-space/'
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {appCsp && <meta http-equiv="Content-Security-Policy" content={appCsp} />}
+    <link rel="icon" href="/favicon.png" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={SITE + path} />
+    <link rel="alternate" hreflang={lang} href={SITE + path} />
+    <link rel="alternate" hreflang={es ? 'en' : 'es'} href={SITE + other} />
+    <link rel="alternate" hreflang="x-default" href={`${SITE}/simple-space/editor/`} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={SITE + path} />
+    <meta property="og:site_name" content="OpenUML" />
+    <meta property="og:locale" content={lang} />
+    <meta property="og:image" content={`${SITE}/og.jpg`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={`${SITE}/og.jpg`} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+    <meta name="openuml-open" content={startFile} />
+    {appStyles.map((href) => <link rel="stylesheet" crossorigin href={href} />)}
+    <link rel="stylesheet" href="/simple-space/editor.css" />
+    {appScripts.map((src) => <script type="module" crossorigin src={src} />)}
+    <script type="module" src="/simple-space/editor.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div class="space-editor-notices" data-space-editor-notices>
+      <section class="space-editor-notice" data-notice="trial" aria-label={es ? 'Aviso de versión de prueba' : 'Trial version notice'}>
+        <p>
+          <strong>{es ? 'Versión web de prueba.' : 'Web trial version.'}</strong>{' '}
+          {es ? 'Para trabajo serio usa la app: ' : 'For serious work use the app: '}
+          <a href={download}>{es ? 'descarga OpenUML' : 'download OpenUML'}</a>.{' '}
+          <a href={page}>{es ? 'Qué es Simple Space' : 'What Simple Space is'}</a>
+        </p>
+        <button type="button" class="space-editor-close" data-close aria-label={es ? 'Cerrar aviso' : 'Close notice'}>×</button>
+      </section>
+      <section class="space-editor-notice space-editor-narrow" data-notice="narrow" aria-label={es ? 'Aviso de pantalla pequeña' : 'Small screen notice'}>
+        <p>{es ? 'El editor funciona mejor en una pantalla de escritorio.' : 'The editor works best on a desktop screen.'}</p>
+        <button type="button" class="space-editor-close" data-close aria-label={es ? 'Cerrar aviso' : 'Close notice'}>×</button>
+      </section>
+    </div>
+  </body>
+</html>

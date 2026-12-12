@@ -28,7 +28,9 @@ export default defineConfig({
         Footer: './src/components/Footer.astro',
         Hero: './src/components/Hero.astro',
         // Starlight's search plus suggestions and the sidebar sections while the field is empty.
-        Search: './src/components/Search.astro'
+        Search: './src/components/Search.astro',
+        // Logo and name, then the button to Simple Space (its own section of the site).
+        SiteTitle: './src/components/SiteTitle.astro'
       },
       // Share picture on every page; share title and JSON-LD on the home pages (see the file).
       routeMiddleware: './src/routeData.ts',
@@ -54,6 +56,11 @@ export default defineConfig({
           label: 'About',
           translations: { es: 'Acerca de' },
           items: [{ label: 'About OpenUML', translations: { es: 'Acerca de OpenUML' }, slug: 'about' }]
+        },
+        // Simple Space is its own section, apart from the documentation of UML, IDEF0 and RAD.
+        {
+          label: 'Simple Space',
+          items: [{ label: 'Simple Space', slug: 'simple-space', badge: { text: { en: 'New', es: 'Nuevo' }, variant: 'tip' } }]
         }
       ]
     })

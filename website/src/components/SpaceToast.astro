@@ -1,0 +1,110 @@
+---
+/**
+ * A card that shows as soon as the Simple Space page opens: one sentence and a link to how it is
+ * used. It floats in a corner and does not block the page; the X or Escape closes it. Nothing is
+ * remembered, so it shows again on every visit.
+ */
+interface Props {
+  lang: 'en' | 'es'
+}
+const { lang } = Astro.props
+const es = lang === 'es'
+const label = es ? 'Aviso de Simple Space' : 'Simple Space notice'
+---
+
+<div class="space-toast not-content" role="region" aria-label={label} data-space-toast>
+  <p>
+    <strong>Simple Space</strong>{es ? ' llega en OpenUML 0.2.1. ' : ' is coming in OpenUML 0.2.1. '}
+    <a href={es ? '#cómo-se-usa' : '#how-to-use-it'}>{es ? 'Lee cómo se usa' : 'Read how to use it'}</a>
+  </p>
+  <button type="button" class="space-toast-close" aria-label={es ? 'Cerrar aviso' : 'Close notice'} data-space-toast-close>
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+  </button>
+</div>
+
+<script>
+  const toast = document.querySelector<HTMLElement>('[data-space-toast]')
+  if (toast) {
+    const close = (): void => {
+      toast.hidden = true
+      document.removeEventListener('keydown', onKey)
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.defaultPrevented) close()
+    }
+    toast.querySelector('[data-space-toast-close]')?.addEventListener('click', close)
+    toast.querySelector('a')?.addEventListener('click', close)
+    document.addEventListener('keydown', onKey)
+  }
+</script>
+
+<style>
+  .space-toast {
+    position: fixed;
+    z-index: var(--sl-z-index-toc);
+    inset-inline-end: 1rem;
+    inset-block-end: 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    max-width: min(24rem, calc(100vw - 2rem));
+    padding: 0.85rem 0.85rem 0.85rem 1rem;
+    border: 1px solid var(--sl-color-accent);
+    border-radius: 0.75rem;
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-white);
+    box-shadow: var(--sl-shadow-lg);
+    font-size: var(--sl-text-sm);
+    line-height: 1.45;
+  }
+  .space-toast[hidden] {
+    display: none;
+  }
+  .space-toast p {
+    margin: 0;
+  }
+  .space-toast a {
+    display: inline-block;
+    margin-top: 0.25rem;
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+  }
+  .space-toast-close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    margin: -0.35rem -0.35rem 0 0;
+    border: 0;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+  }
+  .space-toast-close:hover {
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+  }
+  .space-toast a:focus-visible,
+  .space-toast-close:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .space-toast {
+      animation: space-toast-in 0.25s ease-out;
+    }
+    @keyframes space-toast-in {
+      from {
+        opacity: 0;
+        transform: translateY(0.75rem);
+      }
+    }
+  }
+  @media print {
+    .space-toast {
+      display: none;
+    }
+  }
+</style>
