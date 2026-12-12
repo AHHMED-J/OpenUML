@@ -3,21 +3,23 @@
  * the file:
  * - `file/<id>/<name>`: a file on disk, through the File System Access API (Chrome, Edge). Open
  *   and save act on the file itself; its handle is kept, so Open Recent works after a reload.
- * - `copy/<name>`: browsers without that API (Firefox, Safari). Opening reads a picked file;
- *   saving downloads it. The browser keeps the last text of each name, so Open Recent and Save
- *   keep working on that copy.
+ * - `copy/<name>`: browsers without that API (Firefox, Safari), and files the page itself opens at
+ *   start (a Simple Space from the site). Opening reads a picked file; saving downloads it. The
+ *   browser keeps the last content of each name, so Open Recent and Save keep working on that copy.
  * - `folder/<id>/<sub>/<name>`: a file inside a folder picked with the API (exports of every
  *   diagram); `downloads/<sub>/<name>`: the same without the API, each file is a download.
+ * A `.ssp` (Simple Space) is a binary container: it is read as bytes (base64, as the bridge passes
+ * it) and its copies are kept as base64; every other project file is text.
  * Nothing is sent anywhere: files only move between the page, the disk and the browser storage.
  */
-import type { FileFilter, OpenFileResult } from '../shared/ipc'
+import type { FileFilter, OpenProjectFile } from '../shared/ipc'
 import type { KeyValueStore } from './store'
 
 /** The parts of a `FileSystemFileHandle` used here. */
 export interface FileHandleLike {
   readonly kind?: 'file'
   readonly name: string
-  getFile(): Promise<{ text(): Promise<string> }>
+  getFile(): Promise<{ text(): Promise<string>; arrayBuffer?(): Promise<ArrayBuffer> }>
   createWritable(): Promise<{ write(data: Blob | string): Promise<void>; close(): Promise<void> }>
   isSameEntry?(other: FileHandleLike): Promise<boolean>
   queryPermission?(options: { mode: 'read' | 'readwrite' }): Promise<PermissionState>
@@ -38,8 +40,8 @@ export interface BrowserFileAccess {
   openFilePicker?(filters: FileFilter[]): Promise<FileHandleLike | null>
   saveFilePicker?(suggestedName: string, filters: FileFilter[]): Promise<FileHandleLike | null>
   directoryPicker?(): Promise<DirectoryHandleLike | null>
-  /** A file chosen with an `<input type="file">` (null when cancelled). */
-  uploadFile(filters: FileFilter[]): Promise<{ name: string; text: string } | null>
+  /** A file chosen with an `<input type="file">` (null when cancelled); `bytes` for binary files. */
+  uploadFile(filters: FileFilter[]): Promise<{ name: string; text: string; bytes?: Uint8Array } | null>
   /** Asks for the name of a file to save as (no save dialog without the API). */
   askFileName(defaultName: string): Promise<string | null>
   download(name: string, data: Blob): void
@@ -50,8 +52,10 @@ interface KeptHandle {
   readonly usedAt: number
 }
 
+/** A kept copy: the text of a text file, or the bytes (base64) of a binary one. */
 interface KeptCopy {
-  readonly text: string
+  readonly text?: string
+  readonly base64?: string
   readonly usedAt: number
 }
 
@@ -60,6 +64,7 @@ const MAX_KEPT = 30
 
 const MIME: Readonly<Record<string, string>> = {
   mdj: 'application/json',
+  ssp: 'application/zip',
   json: 'application/json',
   svg: 'image/svg+xml',
   png: 'image/png',
@@ -71,6 +76,28 @@ const MIME: Readonly<Record<string, string>> = {
 export function mimeType(name: string): string {
   const ext = name.split('.').pop()?.toLowerCase() ?? ''
   return MIME[ext] ?? 'application/octet-stream'
+}
+
+/** True for a file the app reads as bytes: a Simple Space container (`.ssp`). */
+export function isBinaryProject(name: string): boolean {
+  return /\.ssp$/i.test(name)
+}
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  // In slices: one call with every byte would overflow the argument limit on large files.
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
+async function blobBase64(data: Blob): Promise<string> {
+  return bytesToBase64(new Uint8Array(await data.arrayBuffer()))
+}
+
+async function handleBase64(handle: FileHandleLike): Promise<string> {
+  const file = await handle.getFile()
+  if (!file.arrayBuffer) throw new Error(`${handle.name} cannot be read as bytes in this browser.`)
+  return bytesToBase64(new Uint8Array(await file.arrayBuffer()))
 }
 
 function newId(): string {
@@ -110,17 +137,52 @@ export class WebFiles {
     return kind === 'file' || kind === 'folder'
   }
 
-  async openTextFile(filters: FileFilter[]): Promise<OpenFileResult | null> {
+  /** Opens a project: a `.ssp` as bytes (base64), any other file as text. */
+  async openProjectFile(filters: FileFilter[]): Promise<OpenProjectFile | null> {
     if (this.access.openFilePicker) {
       const handle = await this.access.openFilePicker(filters)
       if (!handle) return null
-      const id = await this.keepHandle(handle)
-      return { path: `file/${id}/${handle.name}`, content: await (await handle.getFile()).text() }
+      const path = `file/${await this.keepHandle(handle)}/${handle.name}`
+      if (isBinaryProject(handle.name)) return { path, format: 'binary', base64: await handleBase64(handle) }
+      return { path, format: 'text', content: await (await handle.getFile()).text() }
     }
     const file = await this.access.uploadFile(filters)
     if (!file) return null
+    const path = `copy/${file.name}`
+    if (isBinaryProject(file.name)) {
+      if (!file.bytes) throw new Error(`${file.name} could not be read.`)
+      const base64 = bytesToBase64(file.bytes)
+      await this.keepBinaryCopy(file.name, base64)
+      return { path, format: 'binary', base64 }
+    }
     await this.keepCopy(file.name, file.text)
-    return { path: `copy/${file.name}`, content: file.text }
+    return { path, format: 'text', content: file.text }
+  }
+
+  /** The bytes (base64) of a binary project file opened before: a `.ssp` on disk or a kept copy. */
+  async readBytes(path: string): Promise<string> {
+    const [kind, id, ...rest] = parts(path)
+    if (kind === 'file' && id) {
+      const handle = await this.handle(id)
+      await ensurePermission(handle, 'read')
+      return handleBase64(handle)
+    }
+    if (kind === 'copy' && id) {
+      const copy = await this.store.get<KeptCopy>(`copy:${[id, ...rest].join('/')}`)
+      if (copy?.base64 !== undefined) return copy.base64
+    }
+    throw new Error(`${path} is not available in this browser.`)
+  }
+
+  /**
+   * Keeps `bytes` as the copy `name` and returns its path: a file the page opens at start (a
+   * Simple Space from the site). Saving it downloads it, like any copy.
+   */
+  async keepStartupCopy(name: string, bytes: Uint8Array): Promise<string> {
+    const base = parts(name).pop() ?? name
+    if (isBinaryProject(base)) await this.keepBinaryCopy(base, bytesToBase64(bytes))
+    else await this.keepCopy(base, new TextDecoder().decode(bytes))
+    return `copy/${base}`
   }
 
   async readTextFile(path: string): Promise<string> {
@@ -132,7 +194,7 @@ export class WebFiles {
     }
     if (kind === 'copy' && id) {
       const copy = await this.store.get<KeptCopy>(`copy:${[id, ...rest].join('/')}`)
-      if (copy) return copy.text
+      if (copy?.text !== undefined) return copy.text
     }
     throw new Error(`${path} is not available in this browser.`)
   }
@@ -183,6 +245,7 @@ export class WebFiles {
     if (kind === 'copy' && id) {
       const copyName = [id, ...rest].join('/')
       if (typeof data === 'string') await this.keepCopy(copyName, data)
+      else if (isBinaryProject(name)) await this.keepBinaryCopy(copyName, await blobBase64(data))
       this.access.download(name, blob)
       return
     }
@@ -230,6 +293,11 @@ export class WebFiles {
 
   private async keepCopy(name: string, text: string): Promise<void> {
     await this.store.set(`copy:${name}`, { text, usedAt: Date.now() } satisfies KeptCopy)
+    await this.prune('copy:')
+  }
+
+  private async keepBinaryCopy(name: string, base64: string): Promise<void> {
+    await this.store.set(`copy:${name}`, { base64, usedAt: Date.now() } satisfies KeptCopy)
     await this.prune('copy:')
   }
 
