@@ -1,0 +1,172 @@
+---
+/**
+ * The news of the home page as a card that floats in the bottom corner (the same look as the notice
+ * of the Simple Space page): a tag, the title and one line, linking to the page of the news. It
+ * stays until the X closes it (Escape too, while it has the focus or nothing else does), and once
+ * closed it does not come back during the visit (the tab's session), only on the next one.
+ * On a phone it takes the width of the screen at the bottom, so it never covers the header (the
+ * menu and the Simple Space button). Rendered by the Hero override, so only the home pages have it.
+ */
+interface Props {
+  lang: 'en' | 'es'
+}
+const { lang } = Astro.props
+const es = lang === 'es'
+
+const tag = es ? 'Nuevo' : 'New'
+const title = 'Simple Space'
+const note = es ? 'Llega en la versión 0.2.1' : 'Coming in version 0.2.1'
+const href = es ? '/es/simple-space/' : '/simple-space/'
+const label = es ? 'Novedades' : 'News'
+---
+
+<div class="news-toast not-content" role="region" aria-label={label} data-news-toast>
+  <a class="news-link" href={href}>
+    <span class="news-tag">{tag}</span>{' '}
+    <span class="news-dot">·</span>{' '}
+    <strong>{title}</strong>{' '}
+    <span class="news-note">{note}</span>
+  </a>
+  <button type="button" class="news-close" aria-label={es ? 'Cerrar novedades' : 'Close news'} data-news-close>
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+  </button>
+</div>
+
+<!-- Inline, so a closed card is never painted before the script runs. -->
+<script is:inline>
+  ;(() => {
+    const toast = document.querySelector('[data-news-toast]')
+    if (!toast) return
+    const KEY = 'openuml-news-closed'
+    let closed = false
+    try {
+      closed = sessionStorage.getItem(KEY) === '1'
+    } catch {
+      /* storage blocked: the card shows, and a reload brings it back */
+    }
+    if (closed) {
+      toast.hidden = true
+      return
+    }
+    const onKey = (event) => {
+      const focus = document.activeElement
+      if (event.key === 'Escape' && !event.defaultPrevented && (focus === document.body || toast.contains(focus))) close()
+    }
+    const close = () => {
+      toast.hidden = true
+      document.removeEventListener('keydown', onKey)
+      try {
+        sessionStorage.setItem(KEY, '1')
+      } catch {
+        /* see above */
+      }
+    }
+    toast.querySelector('[data-news-close]').addEventListener('click', close)
+    document.addEventListener('keydown', onKey)
+  })()
+</script>
+
+<style>
+  .news-toast {
+    position: fixed;
+    z-index: var(--sl-z-index-toc);
+    inset-inline-end: 1rem;
+    inset-block-end: 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    width: min(22rem, calc(100vw - 2rem));
+    padding: 0.75rem 0.6rem 0.75rem 0.85rem;
+    border: 1px solid var(--sl-color-accent);
+    border-radius: 0.75rem;
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-white);
+    box-shadow: var(--sl-shadow-lg);
+    font-size: var(--sl-text-sm);
+    line-height: 1.4;
+  }
+  .news-toast[hidden] {
+    display: none;
+  }
+  .news-link {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.4rem;
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  .news-link:hover strong {
+    color: var(--sl-color-text-accent);
+    text-decoration: underline;
+  }
+  .news-tag {
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent);
+    color: var(--sl-color-black);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    align-self: center;
+  }
+  :global(:root[data-theme='light']) .news-tag {
+    color: #fff;
+  }
+  .news-dot {
+    color: var(--sl-color-gray-3);
+  }
+  .news-note {
+    flex-basis: 100%;
+    color: var(--sl-color-gray-2);
+  }
+  .news-close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    margin: -0.25rem 0 0;
+    border: 0;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+  }
+  .news-close:hover {
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+  }
+  .news-link:focus-visible,
+  .news-close:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+  /* A phone: the full width at the bottom (the header, with the menu and the Simple Space button,
+     stays free). */
+  @media (max-width: 36rem) {
+    .news-toast {
+      inset-inline: 0.75rem;
+      width: auto;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .news-toast {
+      animation: news-toast-in 0.25s ease-out;
+    }
+    @keyframes news-toast-in {
+      from {
+        opacity: 0;
+        transform: translateY(0.75rem);
+      }
+    }
+  }
+  @media print {
+    .news-toast {
+      display: none;
+    }
+  }
+</style>

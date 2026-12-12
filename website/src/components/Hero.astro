@@ -12,10 +12,10 @@
  * the mouse first enters, and a tile gets its picture only once it is lit. Without a mouse
  * (phones, tablets) or with reduced motion nothing runs and nothing loads.
  *
- * Before it, the news bar of the home page (NewsRail).
+ * Over it, the news card of the home page (NewsToast).
  */
 import Default from '@astrojs/starlight/components/Hero.astro'
-import NewsRail from './NewsRail.astro'
+import NewsToast from './NewsToast.astro'
 
 /** The pictures, in the order tiles take them. */
 const PICTURES = ['class', 'idef0-context', 'sequence', 'state', 'use-case', 'idef0-a0', 'activity', 'rad', 'deployment', 'idef0-a3']
@@ -30,7 +30,7 @@ const pictureRules = PICTURES.map(
 const lang = Astro.locals.starlightRoute.locale === 'es' ? 'es' : 'en'
 ---
 
-<NewsRail lang={lang} />
+<NewsToast lang={lang} />
 <div class="hero-reveal">
   <div class="hero-grid" aria-hidden="true" data-pictures={PICTURES.join(' ')}>{Array.from({ length: TILES }, () => <span />)}</div>
   <Default><slot /></Default>
@@ -42,9 +42,10 @@ const lang = Astro.locals.starlightRoute.locale === 'es' ? 'es' : 'en'
     position: relative;
     isolation: isolate;
   }
-  /* The grid spans the window beside the news bar (--sl-content-inline-start, 0 without it); 100vw
-     counts a classic scrollbar, so nothing may scroll sideways. */
-  :global(body) {
+  /* The grid spans the window (the content's own start, 0 on the home page); 100vw
+     counts a classic scrollbar, so the page's frame clips what is over (no sideways scroll). */
+  :global(body),
+  :global(.main-frame) {
     overflow-x: clip;
   }
   .hero-grid {
