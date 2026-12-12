@@ -200,6 +200,17 @@ interface AvailableUpdate {
   readonly version: string
   /** Release page to download it from. */
   readonly url: string
+  /** True when this installation can download and install it from inside the app. */
+  readonly canInstall?: boolean
+}
+
+/** Where an in-app update stands once the user asked for it. */
+interface UpdateProgress {
+  readonly phase: 'downloading' | 'ready' | 'error'
+  /** Download progress, 0 to 100. */
+  readonly percent: number
+  /** Why the update failed (phase `error`). */
+  readonly message?: string
 }
 
 export interface UiState {
@@ -240,6 +251,10 @@ export interface UiState {
   readonly appVersion: string | null
   /** A newer release, when the update check found one. */
   readonly update: AvailableUpdate | null
+  /** The in-app download of `update`, null before the user agreed to it. */
+  readonly updateProgress: UpdateProgress | null
+  /** The update card was hidden by the user: it stays hidden for the session (the status bar reopens it). */
+  readonly updateCardHidden: boolean
   /** Keyboard shortcuts the user customized (per command; see `keybindings.ts`). */
   readonly keybindings: KeybindingOverrides
 
@@ -295,6 +310,8 @@ export interface UiState {
   dismissToast(id: number): void
   setAppVersion(version: string): void
   setUpdate(update: AvailableUpdate | null): void
+  setUpdateProgress(progress: UpdateProgress | null): void
+  setUpdateCardHidden(hidden: boolean): void
   setKeybindings(keybindings: KeybindingOverrides): void
 }
 
@@ -439,6 +456,8 @@ export function createUiStore() {
       toasts: [],
       appVersion: null,
       update: null,
+      updateProgress: null,
+      updateCardHidden: false,
       keybindings: sanitizeOverrides(loadJson<unknown>('keybindings', {}), platform),
 
       clickTool(tool) {
@@ -658,6 +677,12 @@ export function createUiStore() {
       },
       setUpdate(update) {
         set({ update })
+      },
+      setUpdateProgress(updateProgress) {
+        set({ updateProgress })
+      },
+      setUpdateCardHidden(updateCardHidden) {
+        set({ updateCardHidden })
       },
       setKeybindings(keybindings) {
         set({ keybindings })

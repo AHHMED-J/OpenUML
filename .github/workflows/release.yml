@@ -120,6 +120,8 @@ jobs:
             release/*.dmg
             release/*.zip
             release/*.AppImage
+            release/*.blockmap
+            release/latest*.yml
           if-no-files-found: error
           retention-days: 14
 
@@ -146,7 +148,12 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           VERSION="${VERSION#v}"
-          for f in OpenUML-"$VERSION"-*; do cp "$f" "OpenUML-${f#OpenUML-$VERSION-}"; done
+          # The in-app updater reads latest*.yml and the *.blockmap files by their versioned names:
+          # they are published as they are, and only the installers get a version-less copy.
+          for f in OpenUML-"$VERSION"-*; do
+            case "$f" in *.blockmap) continue ;; esac
+            cp "$f" "OpenUML-${f#OpenUML-$VERSION-}"
+          done
           sha256sum * | tee SHA256SUMS.txt
           ls -la
 

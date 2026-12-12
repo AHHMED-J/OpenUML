@@ -1428,6 +1428,92 @@ input.full {
   pointer-events: auto;
 }
 
+.update-card {
+  position: fixed;
+  right: 16px;
+  bottom: 36px;
+  z-index: 1090;
+  width: 300px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 6px;
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  box-shadow: var(--shadow);
+}
+
+.update-card.error {
+  border-left: 3px solid var(--danger);
+}
+
+/* Toasts stack above the update card. */
+.update-card ~ .toasts {
+  bottom: 160px;
+}
+
+.update-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.update-card p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+
+.update-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.update-card-bar {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.update-card-bar > div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 120ms linear;
+}
+
+.update-card .icon-button {
+  color: inherit;
+}
+
+.update-card .icon-button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.update-card .button {
+  background: transparent;
+  color: inherit;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.update-card .button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.update-card .button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .update-card {
+    animation: toast-in 160ms ease-out;
+  }
+}
+
 /* Tooltips of icon buttons (components/Tooltip.tsx). */
 .app-tooltip {
   position: fixed;

@@ -41,7 +41,12 @@ export interface UpdateCheckResult {
   url: string | null
   /** True when `latest` is newer than `current`. */
   available: boolean
+  /** True when this installation can download and install the update from inside the app. */
+  canInstall: boolean
 }
+
+/** When a downloaded update is installed: now (restart), the next time the app quits, or not after all (`cancel`: the restart was called off). */
+export type UpdateInstallTime = 'restart' | 'quit' | 'cancel'
 
 /** Unsaved work kept by the main process for recovery after a crash (see `saveRecovery`). */
 export interface RecoverySnapshot {
@@ -112,6 +117,12 @@ export interface OpenUmlBridge {
   getAppInfo(): Promise<AppInfo>
   /** Asks GitHub for the latest published release (a network request). */
   checkForUpdates(): Promise<UpdateCheckResult>
+  /** Downloads and verifies the release that `checkForUpdates` found (after the user agreed). */
+  downloadUpdate(): Promise<void>
+  /** Installs the downloaded update: `restart` quits the app (asking about unsaved work) and starts it again. */
+  installUpdate(when: UpdateInstallTime): Promise<void>
+  /** Subscribe to the download progress (0 to 100). */
+  onUpdateProgress(listener: (percent: number) => void): () => void
   /** Keeps a copy of unsaved work outside the project file, for recovery after a crash. */
   saveRecovery(snapshot: RecoverySnapshot): Promise<void>
   /** The unsaved work kept by `saveRecovery` (left in place until `clearRecovery`), else null. */
@@ -151,6 +162,9 @@ export const IpcChannels = {
   openFile: 'openuml:open-file',
   getAppInfo: 'openuml:get-app-info',
   checkForUpdates: 'openuml:check-for-updates',
+  downloadUpdate: 'openuml:download-update',
+  installUpdate: 'openuml:install-update',
+  updateProgress: 'openuml:update-progress',
   saveRecovery: 'openuml:save-recovery',
   readRecovery: 'openuml:read-recovery',
   clearRecovery: 'openuml:clear-recovery',

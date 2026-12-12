@@ -50,6 +50,11 @@
       "buildResources": "build",
       "output": "release"
     },
+    "publish": {
+      "provider": "github",
+      "owner": "AHHMED-J",
+      "repo": "OpenUML"
+    },
     "files": [
       "out/**/*",
       "resources/**/*",
@@ -114,5 +119,8 @@
       ],
       "syncDesktopName": true
     }
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

@@ -21,6 +21,7 @@ import { isAreaEmpty } from './dock/dockModel'
 import { ContextMenuHost } from './menus/ContextMenu'
 import { TipLayer } from './guide/TipLayer'
 import { ModalHost, Toasts } from './Overlays'
+import { UpdateCard } from './UpdateCard'
 import { TooltipLayer } from './components/Tooltip'
 import { StatusBar } from './StatusBar'
 import { Toolbar, ToolRail, toolbarPlacement } from './Toolbar'
@@ -151,6 +152,9 @@ function ShellLayout(): React.JSX.Element {
       </PanelBoundary>
       <ModalHost />
       <TooltipLayer />
+      <PanelBoundary name="Update" fallback={() => null}>
+        <UpdateCard />
+      </PanelBoundary>
       <PanelBoundary name="Notifications" fallback={() => null}>
         <Toasts />
       </PanelBoundary>
