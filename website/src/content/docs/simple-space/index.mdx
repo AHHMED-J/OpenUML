@@ -1,0 +1,133 @@
+---
+title: Simple Space
+description: 'Simple Space, OpenUML''s new space for simple diagrams: blocks you can open, a canvas without edges, notes, arrows, pictures and a highlighter. Coming in OpenUML 0.2.1.'
+# Its own section: no previous/next links into the documentation.
+prev: false
+next: false
+head:
+  - tag: title
+    content: 'Simple Space: simple diagrams with nested blocks | OpenUML'
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import SpaceClip from '../../../components/SpaceClip.astro'
+import SpaceDownloads from '../../../components/SpaceDownloads.astro'
+import SystemDownloads from '../../../components/SystemDownloads.astro'
+
+Simple Space is a place to draw ideas without knowing anything about diagrams: blocks of text, lines and arrows on a canvas without edges. Every block is also a space: open it and draw inside, as deep as you like. Use it for a map of a topic, a plan, an org chart or notes.
+
+It is a separate part of OpenUML: it does not use UML, IDEF0 or RAD, and you do not need to know them.
+
+:::note[Coming in OpenUML 0.2.1]
+Simple Space ships in the next version, 0.2.1. The downloads on this page always lead to the latest published version.
+:::
+
+<SpaceClip name="entrar" lang="en" alt="Cmd+click opens the Beds block, then Bed B, which shows Basil, Mint and Parsley; the arrow in the bar goes back up." />
+
+## How to use it
+
+<Steps>
+
+1. **Draw a block.** Pick *Rounded block* (key <kbd>E</kbd>) and drag on the canvas. Type the title; <kbd>Enter</kbd> moves to the paragraph. The text grows to fill the block.
+
+2. **Join blocks.** With *Line* (<kbd>C</kbd>) or *Arrow* (<kbd>X</kbd>), drag from one block to another. A line that starts on another line makes a T branch, as in an org chart.
+
+3. **Go inside a block.** <kbd>Cmd</kbd>+click (<kbd>Ctrl</kbd>+click on Windows and Linux) or *Open inside* opens the block: inside is a new space. The path at the top shows where you are, and the arrow takes you up one level.
+
+</Steps>
+
+## Features
+
+### Blocks that size their own text
+
+A title and a paragraph in each block. While you type, the text has a comfortable size; when you finish, it fills the block. You can set a text size or go back to the automatic one.
+
+<SpaceClip name="crear" lang="en" alt="Inside the Tool shed block, a block is drawn and named Shovel with the paragraph Clean it after use, then a yellow note is added." />
+
+### Blocks inside blocks
+
+Every block has its own space, with its own blocks, notes and lines. A number in its corner tells how many things are inside. There is no limit to the levels.
+
+### A canvas without edges
+
+Zoom in and out with the mouse wheel (<kbd>Cmd</kbd> or <kbd>Ctrl</kbd> + wheel, or pinch on a trackpad). What you make while zoomed out is made to scale, so it reads the same when you zoom in.
+
+<SpaceClip name="zoom" lang="en" alt="The canvas zooms out, then far in on the tomato in the Harvest block." />
+
+### Lines, arrows and T branches
+
+Lines join blocks on the same level and follow them when they move. An arrow shows the direction. A line that starts on another line stays vertical and hangs from it: that is how org charts and trees are drawn.
+
+<SpaceClip name="t" lang="en" alt="Blocks Plan and Buy are joined by a line, a T branch drops to Plant, and an arrow goes from Plant to Water." />
+
+### Notes, shapes and colors
+
+Notes (<kbd>T</kbd>) are yellow with a folded corner, and their color changes like any block's. Blocks have rounded (<kbd>E</kbd>) or square (<kbd>F</kbd>) corners, and their fill and text colors can change.
+
+### Highlighter
+
+Select part of a text and pick a color: yellow, green, blue or pink. Highlights are saved with the file and show in exports.
+
+<SpaceClip name="marcar" lang="en" alt="The text of the Community garden block is opened, the words shared plot are selected and highlighted in green." />
+
+### Pictures
+
+Put a picture in a block (PNG, JPEG, WebP or GIF) and the block shares its height between the picture and the text. You can also paste or drop a picture on its own on the canvas.
+
+<SpaceClip name="imagen" lang="en" alt="Inside Bed A, the Peppers block is selected, a pepper picture is added and the block is made taller." />
+
+### Copy and paste in a cascade
+
+Each paste goes a little below and to the right of the one before, so you see them all. Every copy is a block of its own, with its own inside: what you change inside a copy does not touch the original.
+
+<SpaceClip name="cascada" lang="en" alt="The Beds block is copied, pasted three times in a staircase, and the last copy is opened: it has its own Bed A and Bed B." />
+
+### Editor and Viewer
+
+In Editor mode you draw and type. In Viewer mode (key <kbd>R</kbd> or the eye in the bar) nothing changes by accident: a double-click opens a block and <kbd>Esc</kbd> goes up a level. Use it to present.
+
+<SpaceClip name="viewer" lang="en" alt="Viewer mode is switched on, a double-click opens Team and then Watering, and Esc goes up two levels." />
+
+### Locked tools
+
+A tool lets go after one use. To draw several blocks in a row, lock it: double-click the tool or press <kbd>Shift</kbd> and its key. A lock shows until you press <kbd>Esc</kbd> or <kbd>Q</kbd>.
+
+### Export and save
+
+Export the level you see to PNG or PDF from the bar, or to SVG from *File › Export*. Your work is saved in a `.ssp` file.
+
+## Shortcuts
+
+Every key is in reach of the left hand. In the app, the *Shortcuts* section of the *Tools* panel lists them.
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>Q</kbd> / <kbd>Esc</kbd> | Select (leaves the tool) |
+| <kbd>E</kbd> / <kbd>F</kbd> | Rounded / square block |
+| <kbd>T</kbd> | Note |
+| <kbd>C</kbd> / <kbd>X</kbd> | Line / arrow |
+| <kbd>G</kbd> | Picture from a file |
+| <kbd>Shift</kbd>+<kbd>E</kbd> <kbd>F</kbd> <kbd>T</kbd> <kbd>C</kbd> <kbd>X</kbd> | The same tool, locked until <kbd>Esc</kbd> or <kbd>Q</kbd> |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Go to the next block (the arrow keys too) |
+| <kbd>Tab</kbd> | Open the selected block |
+| <kbd>Shift</kbd>+<kbd>Tab</kbd> | Up one level |
+| <kbd>R</kbd> | Editor / Viewer |
+| <kbd>Alt</kbd>+<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Nudge the selection |
+| <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>V</kbd> | Copy, paste in a cascade |
+| <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo (with <kbd>Shift</kbd>, redo) |
+| <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>0</kbd> | Zoom to the selected block |
+| Double-click a text | Edit it, with the caret where you click |
+
+## The .ssp file
+
+A `.ssp` file holds a whole Simple Space: every level, the text, the highlights and the pictures. Inside it is a ZIP with the model as JSON (the same format as `.mdj` files) and each picture as its own file, stored once even when several blocks use it. OpenUML also opens a Simple Space saved as `.mdj`.
+
+## Try the example
+
+A community garden on three levels: beds with their plants, a team as an org chart with its watering days, notes, arrows, pictures and a highlight. Open it with OpenUML 0.2.1 or later.
+
+<SpaceDownloads lang="en" />
+
+## Download OpenUML
+
+<SystemDownloads lang="en" />

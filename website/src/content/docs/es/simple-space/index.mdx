@@ -1,0 +1,133 @@
+---
+title: Simple Space
+description: 'Simple Space, el nuevo espacio de OpenUML para diagramas sencillos: bloques que se abren por dentro, un lienzo sin límites, notas, flechas, imágenes y marcatextos. Llega con OpenUML 0.2.1.'
+# Its own section: no previous/next links into the documentation.
+prev: false
+next: false
+head:
+  - tag: title
+    content: 'Simple Space: diagramas sencillos con bloques anidados | OpenUML'
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import SpaceClip from '../../../../components/SpaceClip.astro'
+import SpaceDownloads from '../../../../components/SpaceDownloads.astro'
+import SystemDownloads from '../../../../components/SystemDownloads.astro'
+
+Simple Space es un espacio para dibujar ideas sin saber de diagramas: bloques con texto, líneas y flechas sobre un lienzo sin límites. Cada bloque es también un espacio: lo abres y dibujas dentro, tan hondo como quieras. Sirve para mapas de un tema, planes, organigramas o apuntes.
+
+Es una parte aparte de OpenUML: no usa UML, IDEF0 ni RAD, y no hace falta conocerlos.
+
+:::note[Llega con OpenUML 0.2.1]
+Simple Space viene en la próxima versión, 0.2.1. Las descargas de esta página llevan siempre a la última versión publicada.
+:::
+
+<SpaceClip name="entrar" lang="es" alt="Se abre el bloque Bancales con Cmd+clic, luego Bancal B, que muestra Albahaca, Menta y Perejil, y se vuelve arriba con la flecha de la barra." />
+
+## Cómo se usa
+
+<Steps>
+
+1. **Dibuja un bloque.** Elige *Rounded block* (tecla <kbd>E</kbd>) y arrastra sobre el lienzo. Escribe el título; <kbd>Enter</kbd> pasa al párrafo. El texto crece para llenar el bloque.
+
+2. **Únelos.** Con *Line* (<kbd>C</kbd>) o *Arrow* (<kbd>X</kbd>) arrastra de un bloque a otro. Una línea que empieza sobre otra línea hace una rama en T, como en un organigrama.
+
+3. **Entra en un bloque.** <kbd>Cmd</kbd>+clic (<kbd>Ctrl</kbd>+clic en Windows y Linux) o *Open inside* abre el bloque: dentro hay un espacio nuevo. La ruta de arriba muestra dónde estás y la flecha te devuelve un nivel.
+
+</Steps>
+
+## Funciones
+
+### Bloques que se escriben solos
+
+Título y párrafo dentro del bloque. Mientras escribes, el texto tiene un tamaño cómodo; al terminar llena el bloque. Puedes fijar un tamaño de letra o volver al automático.
+
+<SpaceClip name="crear" lang="es" alt="Dentro del bloque Caseta se dibuja un bloque, se escribe Pala y el párrafo Límpiala después de usarla, y luego una nota amarilla." />
+
+### Bloques dentro de bloques
+
+Cada bloque tiene su propio espacio, con sus bloques, notas y líneas. Una cifra en la esquina dice cuántas cosas hay dentro. No hay límite de niveles.
+
+### Un lienzo sin límites
+
+Acércate y aléjate con la rueda del ratón (<kbd>Cmd</kbd> o <kbd>Ctrl</kbd> + rueda, o pellizcando en el trackpad). Lo que creas con poco zoom se crea a escala, así que se lee igual al acercarte.
+
+<SpaceClip name="zoom" lang="es" alt="El lienzo se aleja y luego se acerca mucho al tomate del bloque Cosecha." />
+
+### Líneas, flechas y ramas en T
+
+Las líneas unen bloques del mismo nivel y los siguen cuando los mueves. Una flecha marca el sentido. Una línea que nace de otra línea queda vertical y colgando de ella: así se hacen organigramas y árboles.
+
+<SpaceClip name="t" lang="es" alt="Se dibujan los bloques Planear y Comprar unidos por una línea, una rama en T baja hasta Plantar y una flecha va de Plantar a Regar." />
+
+### Notas, formas y colores
+
+Las notas (<kbd>T</kbd>) son amarillas, con la esquina doblada, y su color se cambia como el de cualquier bloque. Los bloques pueden tener esquinas redondas (<kbd>E</kbd>) o rectas (<kbd>F</kbd>), y cambiar de relleno y color de letra.
+
+### Marcatextos
+
+Selecciona un trozo del texto y elige un color: amarillo, verde, azul o rosa. El resaltado se guarda con el archivo y sale en las exportaciones.
+
+<SpaceClip name="marcar" lang="es" alt="Se abre el texto del bloque Huerto comunitario, se selecciona terreno compartido y se resalta en verde." />
+
+### Imágenes
+
+Pon una imagen en un bloque (PNG, JPEG, WebP o GIF) y el bloque reparte su alto entre la imagen y el texto. También puedes pegar o soltar una imagen sola en el lienzo.
+
+<SpaceClip name="imagen" lang="es" alt="Dentro de Bancal A se selecciona el bloque Pimientos, se le añade la imagen de un pimiento y se agranda el bloque." />
+
+### Copiar y pegar en cascada
+
+Cada vez que pegas, la copia aparece un poco más abajo y a la derecha que la anterior, así ves todas. Cada copia es un bloque aparte, con su propio contenido: lo que cambies dentro de una copia no toca el original.
+
+<SpaceClip name="cascada" lang="es" alt="Se copia el bloque Bancales, se pega tres veces en escalera y se abre la última copia, que tiene sus propios Bancal A y Bancal B." />
+
+### Editor y Viewer
+
+En modo Editor dibujas y escribes. En modo Viewer (tecla <kbd>R</kbd> o el ojo de la barra) nada cambia por accidente: doble clic abre un bloque y <kbd>Esc</kbd> sube un nivel. Sirve para presentar.
+
+<SpaceClip name="viewer" lang="es" alt="Se pasa al modo Viewer, doble clic abre Equipo y luego Riego, y Esc sube dos niveles." />
+
+### Herramientas fijas
+
+Una herramienta se suelta después de usarla. Para dibujar varios bloques seguidos, fíjala: doble clic en la herramienta o <kbd>Shift</kbd> + su tecla. Aparece un candado hasta que pulsas <kbd>Esc</kbd> o <kbd>Q</kbd>.
+
+### Exportar y guardar
+
+Exporta el nivel que ves a PNG o PDF desde la barra, o a SVG desde *File › Export*. El trabajo se guarda en un archivo `.ssp`.
+
+## Atajos
+
+Todas las teclas están al alcance de la mano izquierda. En la app, la sección *Shortcuts* del panel *Tools* las muestra.
+
+| Teclas | Qué hace |
+| --- | --- |
+| <kbd>Q</kbd> / <kbd>Esc</kbd> | Seleccionar (suelta la herramienta) |
+| <kbd>E</kbd> / <kbd>F</kbd> | Bloque redondeado / cuadrado |
+| <kbd>T</kbd> | Nota |
+| <kbd>C</kbd> / <kbd>X</kbd> | Línea / flecha |
+| <kbd>G</kbd> | Imagen desde un archivo |
+| <kbd>Shift</kbd>+<kbd>E</kbd> <kbd>F</kbd> <kbd>T</kbd> <kbd>C</kbd> <kbd>X</kbd> | La misma herramienta, fija hasta <kbd>Esc</kbd> o <kbd>Q</kbd> |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Ir al bloque siguiente (también las flechas) |
+| <kbd>Tab</kbd> | Abrir el bloque seleccionado |
+| <kbd>Shift</kbd>+<kbd>Tab</kbd> | Subir un nivel |
+| <kbd>R</kbd> | Editor / Viewer |
+| <kbd>Alt</kbd>+<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Mover la selección un poco |
+| <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>V</kbd> | Copiar, pegar en cascada |
+| <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>Z</kbd> | Deshacer (con <kbd>Shift</kbd>, rehacer) |
+| <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>0</kbd> | Zoom al bloque seleccionado |
+| Doble clic en un texto | Editarlo, con el cursor donde haces clic |
+
+## El archivo .ssp
+
+Un archivo `.ssp` guarda un Simple Space completo: todos los niveles, el texto, los resaltados y las imágenes. Por dentro es un ZIP con el modelo en JSON (el mismo formato que los `.mdj`) y cada imagen como archivo aparte, guardada una sola vez aunque la usen varios bloques. OpenUML también abre un Simple Space guardado como `.mdj`.
+
+## Prueba el ejemplo
+
+Un huerto comunitario en tres niveles: bancales con sus plantas, un equipo en organigrama con sus días de riego, notas, flechas, imágenes y un resaltado. Ábrelo con OpenUML 0.2.1 o posterior.
+
+<SpaceDownloads lang="es" />
+
+## Descarga OpenUML
+
+<SystemDownloads lang="es" />
