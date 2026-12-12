@@ -368,6 +368,89 @@ function BrowserApp(): React.JSX.Element {
   )
 }
 
+/** A block on the Simple Space canvas: rounded, with a title and two text lines. */
+function SpaceBlock({ x, y, w, h, title, active }: { x: number; y: number; w: number; h: number; title: string; active?: boolean }): React.JSX.Element {
+  return (
+    <g>
+      <rect x={x} y={y} width={w} height={h} rx={6} fill="var(--canvas-bg)" stroke={active ? ACCENT : INK} strokeWidth={active ? 2 : 1.5} />
+      <text x={x + w / 2} y={y + 20} textAnchor="middle" fontSize={12} fontWeight={600} fill="#1f2328">
+        {title}
+      </text>
+      <rect x={x + 14} y={y + 30} width={w - 28} height={5} rx={2.5} fill="#d0d7de" />
+      <rect x={x + 14} y={y + 40} width={(w - 28) * 0.6} height={5} rx={2.5} fill="#d0d7de" />
+    </g>
+  )
+}
+
+function SimpleSpace(): React.JSX.Element {
+  return (
+    <>
+      <rect x={30} y={14} width={460} height={182} rx={8} fill="var(--canvas-bg)" stroke="var(--border-strong)" strokeWidth={1.5} />
+      <SpaceBlock x={60} y={40} w={120} h={58} title="Garden" />
+      <SpaceBlock x={60} y={124} w={120} h={58} title="Team" />
+      <line x1={180} y1={69} x2={250} y2={98} stroke={INK} strokeWidth={1.8} />
+      <line x1={180} y1={153} x2={250} y2={124} stroke={INK} strokeWidth={1.8} />
+      <rect x={250} y={44} width={210} height={136} rx={8} fill="var(--canvas-bg)" stroke={ACCENT} strokeWidth={2} />
+      <text x={262} y={62} fontSize={12} fontWeight={600} fill="#1f2328">
+        Beds
+      </text>
+      <SpaceBlock x={264} y={76} w={86} h={52} title="Tomato" />
+      <SpaceBlock x={362} y={76} w={86} h={52} title="Basil" />
+      <path d="M362 140 h86 v28 h-76 l-10 -10 z" fill="#fff3b0" stroke="#c9a400" strokeWidth={1.2} />
+      <rect x={374} y={150} width={56} height={5} rx={2.5} fill="#c9a400" opacity={0.5} />
+      <Chip x={420} y={20} w={58} label="250%" />
+    </>
+  )
+}
+
+function InAppUpdate(): React.JSX.Element {
+  return (
+    <>
+      <rect x={60} y={18} width={400} height={174} rx={8} fill={SURFACE} stroke="var(--border-strong)" strokeWidth={1.5} />
+      <rect x={61} y={19} width={398} height={20} rx={7} fill="var(--panel-header)" />
+      <rect x={150} y={39} width={309} height={152} fill="var(--canvas-bg)" />
+      <rect x={61} y={39} width={89} height={152} fill="var(--surface-alt)" />
+      {[54, 72, 90].map((y) => (
+        <rect key={y} x={74} y={y} width={60} height={7} rx={3.5} fill="var(--border-strong)" />
+      ))}
+      <rect x={178} y={64} width={86} height={48} rx={2} fill="var(--canvas-bg)" stroke={INK} strokeWidth={1.5} />
+      <rect x={282} y={96} width={164} height={84} rx={8} fill={SURFACE} stroke={ACCENT} strokeWidth={1.5} />
+      <text x={296} y={118} fontSize={12} fontWeight={600} fill="var(--text)">
+        OpenUML 0.2.1
+      </text>
+      <rect x={296} y={128} width={136} height={6} rx={3} fill="var(--border-strong)" />
+      <rect x={296} y={128} width={96} height={6} rx={3} fill={ACCENT} />
+      <rect x={364} y={146} width={68} height={22} rx={5} fill={ACCENT} />
+      <text x={398} y={161} textAnchor="middle" fontSize={11} fontWeight={600} fill="#ffffff">
+        Restart now
+      </text>
+    </>
+  )
+}
+
+function SimpleSpaceWeb(): React.JSX.Element {
+  return (
+    <>
+      <rect x={60} y={18} width={400} height={174} rx={8} fill={SURFACE} stroke="var(--border-strong)" strokeWidth={1.5} />
+      <path d="M60 50 H460" stroke="var(--border-strong)" strokeWidth={1.5} />
+      {[78, 92, 106].map((x) => (
+        <circle key={x} cx={x} cy={34} r={4} fill="var(--border-strong)" />
+      ))}
+      <rect x={130} y={25} width={250} height={18} rx={9} fill="var(--bg)" />
+      <text x={255} y={38} textAnchor="middle" fontSize={11} fontFamily={MONO} fill="var(--text)">
+        openuml.org/simple-space
+      </text>
+      <rect x={61} y={51} width={398} height={140} rx={0} fill="var(--canvas-bg)" />
+      <SpaceBlock x={96} y={82} w={110} h={58} title="Plan" active />
+      <SpaceBlock x={300} y={66} w={110} h={58} title="Ideas" />
+      <SpaceBlock x={300} y={136} w={110} h={46} title="Notes" />
+      <Arrow x1={206} x2={300} y={95} />
+      <line x1={206} y1={124} x2={300} y2={156} stroke={INK} strokeWidth={1.8} />
+      <Chip x={96} y={156} w={110} label="my-space.ssp" />
+    </>
+  )
+}
+
 const SCENES: Readonly<Record<IllustrationId, () => React.JSX.Element>> = {
   'pending-arrows': PendingArrows,
   'box-table': BoxTable,
@@ -381,7 +464,10 @@ const SCENES: Readonly<Record<IllustrationId, () => React.JSX.Element>> = {
   'compact-toolbar': CompactToolbar,
   'toolbox-colors': ToolboxColors,
   'first-steps': FirstSteps,
-  'browser-app': BrowserApp
+  'browser-app': BrowserApp,
+  'simple-space': SimpleSpace,
+  'in-app-update': InAppUpdate,
+  'simple-space-web': SimpleSpaceWeb
 }
 
 export function Illustration({ id }: { id: IllustrationId }): React.JSX.Element {
