@@ -2,12 +2,14 @@
  * The diagram editor instance that has (or last had) focus. Commands that need the viewport
  * (fit to window, paste position, quick edit) talk to it through this handle.
  */
-import type { Point } from '../core'
+import type { Point, Rect } from '../core'
 
 export interface EditorHandle {
   readonly diagramId: string
   /** Center of the visible area in diagram units. */
   viewportCenter(): Point
+  /** The visible area in diagram units, and the zoom it is drawn at. */
+  viewport(): { readonly rect: Rect; readonly zoom: number }
   /** Zooms (via the zoom callback) so the whole diagram fits, then scrolls to it. */
   fitToWindow(): void
   /** Sets the zoom keeping the viewport center fixed. */

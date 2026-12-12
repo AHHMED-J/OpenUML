@@ -15,6 +15,8 @@ import { ALIGN_OPS, alignViews, reorderViews } from './editor/alignment'
 import { computeDiagramLayout } from './layout/layoutDiagram'
 import { getTextMeasurer } from './layout/measurer'
 import { deleteIdef0Elements } from './idef0/deletion'
+import { CASCADE_STEP_PX, nextPasteCenter, resetCascade } from './pasteCascade'
+import { isSimpleSpaceDiagram } from './simplespace/navigation'
 
 export interface DiagramCommandContext {
   getZoom(): number
@@ -144,6 +146,7 @@ export function copySelection(): boolean {
   const payload = copyViews(s.repository, diagram, s.selectedViewIds, layout)
   if (!payload) return false
   memoryClipboard = payload
+  resetCascade()
   writeSystemClipboard(serializeClipboard(payload))
   return true
 }
@@ -187,6 +190,20 @@ async function clipboardPicture(): Promise<Blob | null> {
   return null
 }
 
+/** The model state: changes whenever an operation is done or undone. */
+function modelMark(): string {
+  const point = state().engine.savePoint
+  return `${point.top ?? ''}:${point.bypassCount}`
+}
+
+/** The duplicate offset: one cascade step on screen in a Simple Space, 20 diagram units elsewhere. */
+function duplicateOffset(diagram: Diagram): { x: number; y: number } {
+  const editor = getActiveEditor(diagram._id)
+  if (!editor || !isSimpleSpaceDiagram(diagram)) return { x: 20, y: 20 }
+  const step = CASCADE_STEP_PX / (editor.viewport().zoom || 1)
+  return { x: step, y: step }
+}
+
 export async function pasteClipboard(): Promise<string[]> {
   const diagram = currentDiagram()
   if (!diagram) return []
@@ -201,9 +218,12 @@ export async function pasteClipboard(): Promise<string[]> {
   }
   const payload = await clipboardPayload()
   if (!payload) return []
-  const center = getActiveEditor(diagram._id)?.viewportCenter()
+  // In a Simple Space, repeated pastes go in a cascade; elsewhere in the middle of the visible area.
+  const cascade = editor && isSimpleSpaceDiagram(diagram) ? nextPasteCenter({ payload, diagramId: diagram._id, mark: modelMark(), viewport: editor.viewport() }) : null
+  const center = cascade?.center ?? editor?.viewportCenter()
   try {
     const ids = pasteInto(diagram, 'Paste', () => pasteViews(state().engine, diagram, payload, center, pasteContext.canHostView))
+    if (ids.length > 0) cascade?.pasted(modelMark())
     selectViews(ids)
     return ids
   } catch (err) {
@@ -335,7 +355,7 @@ export function registerDiagramCommands(registry: CommandRegistry, ctx: DiagramC
     run: () => {
       const diagram = currentDiagram()
       if (!diagram) return
-      const ids = pasteInto(diagram, 'Duplicate', () => duplicateViews(state().engine, diagram, state().selectedViewIds))
+      const ids = pasteInto(diagram, 'Duplicate', () => duplicateViews(state().engine, diagram, state().selectedViewIds, duplicateOffset(diagram)))
       if (ids.length > 0) selectViews(ids)
     }
   })

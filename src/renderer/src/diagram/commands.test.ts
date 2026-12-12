@@ -89,7 +89,7 @@ describe('paste command', () => {
     projectStore.getState().select({ views: [activity._id] })
     expect(copySelection()).toBe(true)
     // Paste with the viewport centered inside role B.
-    setActiveEditor({ diagramId: diagram._id, viewportCenter: () => ({ x: 400, y: 200 }), fitToWindow: () => undefined, zoomKeepingCenter: () => undefined,
+    setActiveEditor({ diagramId: diagram._id, viewportCenter: () => ({ x: 400, y: 200 }), viewport: () => ({ rect: { left: 0, top: 0, width: 800, height: 400 }, zoom: 1 }), fitToWindow: () => undefined, zoomKeepingCenter: () => undefined,
     zoomToView: () => undefined,
     acceptsPictures: () => false,
     pasteImage: () => undefined, openQuickEdit: () => undefined, focus: () => undefined })

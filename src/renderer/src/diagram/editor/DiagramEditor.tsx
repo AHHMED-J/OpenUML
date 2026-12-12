@@ -688,6 +688,13 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         const at = getScroll()
         return el ? { x: (at.x + el.clientWidth / 2) / z, y: (at.y + el.clientHeight / 2) / z } : { x: 200, y: 200 }
       },
+      viewport() {
+        const el = scrollRef.current
+        const z = live.current.zoom
+        const at = getScroll()
+        const rect = el ? { left: at.x / z, top: at.y / z, width: el.clientWidth / z, height: el.clientHeight / z } : { left: 0, top: 0, width: 400, height: 400 }
+        return { rect, zoom: z }
+      },
       zoomToView(viewId: string) {
         const el = scrollRef.current
         const node = live.current.layout?.nodes.get(viewId)
