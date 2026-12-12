@@ -131,19 +131,43 @@ describe('a block grows while its text is typed', () => {
     expect((body?.box.top ?? 0) - ((title?.box.top ?? 0) + (title?.box.height ?? 0))).toBeGreaterThanOrEqual(2)
   })
 
-  it('while the text fits, the block keeps its height and the text stays centered', () => {
+  it('while the text fits, the block keeps its height and a title alone is centered; opening the paragraph moves it up', () => {
     const t = setup(320, 300)
     viewId = t.view._id
     freezeTextSize(viewId, 13)
     setLiveText(viewId, 'name', 'Hola')
     const box = t.layout()?.box as Rect
     expect(box.height).toBe(300)
-    const [title] = (t.layout()?.data as BlockData).lines
-    const above = (title?.box.top ?? 0) - box.top
-    const below = box.top + box.height - ((title?.box.top ?? 0) + (title?.box.height ?? 0))
-    // The centered content includes the line reserved for the paragraph, so the title sits one line above the middle: Enter then needs no move.
-    expect(below - above).toBeGreaterThan(0)
-    expect(below - above).toBeLessThanOrEqual(14 + 2 * 0.09 * (title?.box.height ?? 0))
+    const middleOf = (): number => {
+      const [title] = (t.layout()?.data as BlockData).lines
+      // The letters' middle: the line is drawn on its em box, lifted by 9% of its height (see INK_LIFT_SHARE).
+      return (title?.box.top ?? 0) + (title?.box.height ?? 0) * (0.5 + 0.09)
+    }
+    expect(Math.abs(middleOf() - (box.top + box.height / 2))).toBeLessThan(0.5)
+    // Enter: the paragraph's field opens (empty) and the title moves up to make room for its first line.
+    setLiveText(viewId, 'body', '')
+    expect(middleOf()).toBeLessThan(box.top + box.height / 2 - 4)
+  })
+
+  it('the hint of an empty title has the size, line height and place of the first letter typed', () => {
+    const t = setup(240, 150)
+    viewId = t.view._id
+    // Shown (not edited), the empty block offers its title at the size the text would grow to.
+    freezeTextSize(viewId, 13)
+    setLiveText(viewId, 'name', '')
+    const hint = t.layout()?.regions[0]
+    expect(hint?.font.size).toBe(13)
+    expect(hint?.font.style).toBe(1)
+    const box = t.layout()?.box as Rect
+    // Centered in the block, as a title alone is.
+    expect(Math.abs((hint?.box.top ?? 0) + (hint?.box.height ?? 0) * (0.5 + 0.09) - (box.top + box.height / 2))).toBeLessThan(0.5)
+    setLiveText(viewId, 'name', 'T')
+    const [first] = (t.layout()?.data as BlockData).lines
+    const typed = t.layout()?.regions[0]
+    expect(first?.font).toEqual(hint?.font)
+    expect(typed?.lineHeight).toBe(hint?.lineHeight)
+    expect(first?.box.top).toBeCloseTo(hint?.box.top ?? 0, 5)
+    expect(typed?.box).toEqual(hint?.box)
   })
 
   it('the lines are lifted so the first letters and the descenders of the last line keep the same space to the border', () => {

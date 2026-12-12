@@ -125,6 +125,11 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
   const textPadOf = (box: Rect): number => Math.min(TEXT_PAD_MAX * k, Math.max(TEXT_PAD_MIN * k, Math.min(box.width, box.height) * TEXT_PAD_SHARE))
   // A text size the user set is the most the text grows to; without one the text fills the block (up to a multiple of the default).
   const maxScale = frozenSize !== undefined || !isAutoTextSize(view) ? 1 : AUTO_TEXT_MAX_SCALE
+  /**
+   * A title alone is centered in the block. Once the paragraph is being written (its field is open, even empty), the
+   * title moves up to make room for its first line.
+   */
+  const bodyOpen = live?.['body'] !== undefined
   /** The title and paragraph inside a block's text area of `room` height: broken into lines, sized to fill it, cut if needed. */
   const content = (box: Rect, room: number) => {
     const pad = textPadOf(box)
@@ -162,6 +167,9 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
     const textRoom = box.top + box.height - textTop
     return { image, textTop, textRoom, room: Math.max(0, textRoom - textPadOf(box)) }
   }
+  /** The height the text is centered on: a title alone is centered by itself (the line kept for its paragraph is not counted). */
+  const centeredHeight = (c: { title: readonly string[]; body: readonly string[]; titleHeight: number; height: number }): number =>
+    c.title.length > 0 && c.body.length === 0 && !bodyOpen ? c.title.length * c.titleHeight : c.height
   /** How far the lines are lifted so the letters keep the same space to the top and the bottom. */
   const inkLift = (c: { title: readonly string[]; body: readonly string[]; titleHeight: number; lineHeight: number }): number =>
     (c.title.length > 0 ? c.titleHeight : c.body.length > 0 ? c.lineHeight : 0) * INK_LIFT_SHARE
@@ -174,7 +182,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       const s = split(box)
       const c = content(box, s.room)
       const pad = textPadOf(box)
-      let y = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0) - inkLift(c)
+      let y = s.textTop + (s.textRoom - centeredHeight(c)) / 2 - (picture ? PAD / 2 : 0) - inkLift(c)
       const lines: TextLine[] = []
       const highlights: Array<{ rect: Rect; color: string }> = []
       // Marks follow the text as it is typed: the texts shown are the live ones, so the marks are moved from the stored text to them.
@@ -212,7 +220,7 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       if (!model) return []
       const s = split(box)
       const c = content(box, s.room)
-      const top = s.textTop + (s.textRoom - c.height) / 2 - (picture ? PAD / 2 : 0) - inkLift(c)
+      const top = s.textTop + (s.textRoom - centeredHeight(c)) / 2 - (picture ? PAD / 2 : 0) - inkLift(c)
       const pad = textPadOf(box)
       const left = box.left + pad
       const width = Math.max(0, box.width - pad * 2)
@@ -228,7 +236,8 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
       // An empty block offers its title; a block with a paragraph only edits that paragraph.
       if (titleRows > 0 || c.body.length === 0) {
         const h = Math.max(titleHeight, titleRows * titleHeight)
-        regions.push({ box: { left, top: titleRows > 0 ? top : s.textTop + (s.textRoom - h) / 2, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: tFont, inPlace, enterNext: true, lineHeight: titleHeight })
+        // An empty title is the title's line, centered, at the size it is typed at (where the hint and the caret go).
+        regions.push({ box: { left, top: titleRows > 0 ? top : s.textTop + (s.textRoom - h) / 2 - h * INK_LIFT_SHARE, width, height: h }, target: { kind: 'custom', elementId: model._id, syntax: SIMPLESPACE_TITLE_SYNTAX }, text: title, font: tFont, inPlace, enterNext: true, lineHeight: titleHeight })
       }
       if (c.body.length > 0) {
         const bodyTop = top + titleRows * titleHeight + c.gap
@@ -238,9 +247,10 @@ export function layoutBlock(view: NodeView, ctx: LayoutContext): NodeLayout<Bloc
         const first = regions[0]
         if (first) regions.push({ box: first.box, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: bFont, multiline: true, inPlace, lineHeight })
       } else if (titleRows > 0) {
-        // A title without a drawn paragraph: one line under it, where the paragraph is written (no layout change). The
-        // paragraph may be there but cut (no room for it): the field still holds all of it, so typing never replaces it.
-        const bodyTop = top + titleRows * titleHeight + c.gap
+        // A title without a drawn paragraph: one line under it, where the paragraph is written (opening it moves the title up
+        // to make that room). The paragraph may be there but cut (no room for it): the field still holds all of it, so typing
+        // never replaces it. The line stays inside the text area.
+        const bodyTop = Math.min(top + titleRows * titleHeight + c.gap, s.textTop + s.textRoom - lineHeight)
         regions.push({ box: { left, top: bodyTop, width, height: lineHeight }, target: { kind: 'field', elementId: model._id, field: 'body' }, text: body, font: bFont, multiline: true, inPlace, lineHeight })
       }
       return regions

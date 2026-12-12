@@ -519,9 +519,21 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
   const openRegion = useCallback((viewId: string, region: EditRegion, caret?: number) => {
     // A text typed now keeps the letter size it has now (it grows the block instead of changing size).
     // The letter the typing keeps is the view's own size (the region's font may already be fitted to the block).
-    if (live.current.env && hooksFor(live.current.env.diagram)?.growsWithText === true) {
+    const en = live.current.env
+    const field = textFieldOf(region.target)
+    if (en && field !== null && hooksFor(en.diagram)?.growsWithText === true) {
       const own = (repository.get(viewId) as unknown as { font?: { size?: number } } | undefined)?.font?.size
       freezeTextSize(viewId, typeof own === 'number' ? own : DEFAULT_FONT.size)
+      // The block is laid out at once as it is typed (the frozen size, the open field): the hint of an empty text, the
+      // caret and the first letter all have the size, place and line height the typing keeps (nothing jumps at the first key).
+      setLiveText(viewId, field, region.text)
+      const next = previewLayout(en, () => undefined, previousLayout.current)
+      const key = JSON.stringify(region.target)
+      const typed = next?.nodes.get(viewId)?.regions.find((r) => JSON.stringify(r.target) === key)
+      if (next && typed) {
+        setLiveLayout(next)
+        region = { ...region, box: typed.box, font: typed.font, ...(typed.lineHeight ? { lineHeight: typed.lineHeight } : {}) }
+      }
     }
     setEditing({ viewId, target: region.target, box: region.box, text: region.text, font: region.font, multiline: region.multiline === true, ...(region.inPlace ? { inPlace: region.inPlace } : {}), ...(region.enterNext ? { enterNext: true } : {}), ...(region.lineHeight ? { lineHeight: region.lineHeight } : {}), ...(caret !== undefined ? { caret } : {}) })
   }, [])
