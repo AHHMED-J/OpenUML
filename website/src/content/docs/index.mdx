@@ -2,6 +2,8 @@
 title: OpenUML
 description: Free, open-source UML modeler and IDEF0 software for Windows, macOS, Linux and your browser. The open-source alternative to StarUML, with .mdj files.
 template: splash
+banner:
+  content: '<strong>New:</strong> Simple Space, simple diagrams with blocks you can open. <a href="/simple-space/">See what it does</a>'
 hero:
   tagline: The free, open-source alternative to StarUML. 15 UML diagram types, IDEF0 and Role Activity Diagrams, saved in .mdj files, on Windows, macOS and Linux.
   image:
@@ -23,12 +25,15 @@ hero:
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components'
+import SpaceNews from '../../components/SpaceNews.astro'
 import AppShot from '../../components/AppShot.astro'
 import SystemDownloads from '../../components/SystemDownloads.astro'
 import YouTube from '../../components/YouTube.astro'
 import { VIDEOS } from '../../videos'
 
 <AppShot alt="OpenUML with a class diagram open" />
+
+<SpaceNews lang="en" />
 
 ## What you can draw
 

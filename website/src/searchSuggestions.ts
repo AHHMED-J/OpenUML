@@ -22,6 +22,10 @@ export const SEARCH_SECTIONS: Record<string, { icon: StarlightIcon; summary: Rec
     icon: 'download',
     summary: { en: 'Installers for Windows, macOS and Linux, or the web app.', es: 'Instaladores para Windows, macOS y Linux, o la app web.' }
   },
+  'simple-space': {
+    icon: 'seti:folder',
+    summary: { en: 'New: simple diagrams with blocks you can open.', es: 'Nuevo: diagramas sencillos con bloques que se abren.' }
+  },
   'docs/getting-started': {
     icon: 'rocket',
     summary: { en: 'Install OpenUML and draw your first diagram.', es: 'Instala OpenUML y dibuja tu primer diagrama.' }

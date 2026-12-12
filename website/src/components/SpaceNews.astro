@@ -1,0 +1,103 @@
+---
+/**
+ * The news on the home page: what is new in OpenUML, newest first. One item for now: Simple Space,
+ * with a picture of the example and a link to its page.
+ */
+interface Props {
+  lang: 'en' | 'es'
+}
+const { lang } = Astro.props
+const es = lang === 'es'
+---
+
+<section class="space-news not-content" aria-labelledby={`news-${lang}`}>
+  <h2 id={`news-${lang}`}>{es ? 'Novedades' : 'News'}</h2>
+  <a class="space-news-item" href={es ? '/es/simple-space/' : '/simple-space/'}>
+    <img
+      src={`/simple-space/example-${lang}.jpg`}
+      width="900"
+      height="620"
+      loading="lazy"
+      alt={es
+        ? 'El ejemplo Huerto comunitario en Simple Space: bloques con texto e imágenes, notas, líneas y flechas'
+        : 'The Community garden example in Simple Space: blocks with text and pictures, notes, lines and arrows'}
+    />
+    <span class="space-news-text">
+      <span class="space-news-tag">{es ? 'Nuevo en 0.2.1' : 'New in 0.2.1'}</span>
+      <strong>Simple Space</strong>
+      <span>
+        {es
+          ? 'Diagramas sencillos para todos: bloques con texto que se abren por dentro, un lienzo sin límites, notas, flechas, imágenes y marcatextos.'
+          : 'Simple diagrams for everyone: blocks of text that open into their own space, a canvas without edges, notes, arrows, pictures and a highlighter.'}
+      </span>
+      <span class="space-news-more">{es ? 'Mira qué hace →' : 'See what it does →'}</span>
+    </span>
+  </a>
+</section>
+
+<style>
+  .space-news {
+    margin-top: 2.5rem;
+  }
+  .space-news h2 {
+    font-size: var(--sl-text-h2);
+    margin-bottom: 1rem;
+    color: var(--sl-color-white);
+  }
+  .space-news-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: center;
+    padding: 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.75rem;
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+  }
+  .space-news-item:hover {
+    border-color: var(--sl-color-accent);
+  }
+  .space-news-item:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+  .space-news-item img {
+    width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    border: 1px solid var(--sl-color-gray-5);
+  }
+  .space-news-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .space-news-text strong {
+    font-size: var(--sl-text-h3);
+    color: var(--sl-color-white);
+  }
+  .space-news-tag {
+    align-self: flex-start;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent);
+    color: var(--sl-color-black);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  :global(:root[data-theme='light']) .space-news-tag {
+    color: #fff;
+  }
+  .space-news-more {
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+  }
+  @media (max-width: 50rem) {
+    .space-news-item {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
