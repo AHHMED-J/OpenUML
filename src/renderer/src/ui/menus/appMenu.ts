@@ -3,8 +3,8 @@
  * Visibility of Add items follows the selected element; enablement and check marks come from
  * the command registry when the tree is resolved.
  */
-import { Idef0CommandIds, hasParentArrows } from '../../diagram'
-import { projectStore, selectedModels, selectionOrActiveDiagram } from '../../store'
+import { Idef0CommandIds, hasParentArrows, isSimpleSpaceDiagram } from '../../diagram'
+import { activeDiagram, projectStore, selectedModels, selectionOrActiveDiagram } from '../../store'
 import type { Platform } from '../keymap'
 import { addDiagramItemsFor, addItemsFor } from '../modelActions'
 import { baseName } from '../recentFiles'
@@ -420,12 +420,17 @@ export function exportMenu(): MenuNode[] {
 /** Compact Layout, shown while a role activity diagram is open. */
 const radCompactItem: MenuNode = { id: 'rad.compact-layout', label: 'Compact Layout', command: RadCommandIds.compactLayout, visible: () => activeRadDiagram() !== null }
 
+/** A Simple Space has no model tree to add to or select in: its menu keeps only what is used there. */
+function notSimpleSpace(): boolean {
+  return !isSimpleSpaceDiagram(activeDiagram(projectStore.getState()))
+}
+
 export function canvasContextMenu(): MenuNode[] {
   const ends = endMultiplicityMenu()
   return [
     ...(ends.length > 0 ? [...ends, SEP] : []),
-    addElementMenu(),
-    addDiagramMenu(),
+    { ...addElementMenu(), visible: notSimpleSpace },
+    { ...addDiagramMenu(), visible: notSimpleSpace },
     idef0Menu({ withSheetSize: true }),
     radCompactItem,
     SEP,
@@ -436,9 +441,9 @@ export function canvasContextMenu(): MenuNode[] {
     { label: 'Paste', command: Cmd.editPaste },
     { label: 'Select All', command: Cmd.editSelectAll },
     { label: 'Delete', command: Cmd.editDelete },
-    { label: 'Delete from Model', command: Cmd.editDeleteFromModel },
+    { label: 'Delete from Model', command: Cmd.editDeleteFromModel, visible: notSimpleSpace },
     SEP,
-    { label: 'Select in Explorer', command: Cmd.editSelectInExplorer },
-    { label: 'Select in Diagram', command: Cmd.editSelectInDiagram }
+    { label: 'Select in Explorer', command: Cmd.editSelectInExplorer, visible: notSimpleSpace },
+    { label: 'Select in Diagram', command: Cmd.editSelectInDiagram, visible: notSimpleSpace }
   ]
 }

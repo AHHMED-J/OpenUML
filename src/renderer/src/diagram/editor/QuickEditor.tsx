@@ -12,6 +12,7 @@ import { quickEditSyntaxHint } from './quickEditApply'
 import { drawnRowsOf, inPlaceGeometry, type Box, type InPlaceGeometry } from './inPlaceCaret'
 import { SIMPLESPACE_TITLE_SYNTAX } from '../simplespace/quickEdit'
 import { QUICK_EDIT_HINTS } from './quickEditSyntax'
+import { getActiveEditor } from './activeEditor'
 
 export interface QuickEditState {
   readonly viewId: string
@@ -41,6 +42,9 @@ export interface QuickEditorProps {
   /** Every change of the text (each key), before it is committed. */
   readonly onTextChange?: (text: string) => void
 }
+
+/** Text that is a picture's code (a data URL or an <img> tag), never worth pasting into a text field. */
+const PICTURE_CODE = /^\s*(data:image\/|<img\b)/i
 
 function hintFor(target: EditTarget): string {
   switch (target.kind) {
@@ -162,6 +166,15 @@ export function QuickEditor({ state, zoom, onCommit, onCancel, onTextChange }: Q
     onKeyDown,
     onBlur,
     onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
+    // A copied picture is never pasted as text (its code would fill the field and freeze the editor): it goes into the block.
+    onPaste: (e: React.ClipboardEvent) => {
+      const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith('image/'))
+      const text = e.clipboardData.getData('text/plain')
+      if (!file && !PICTURE_CODE.test(text)) return
+      e.preventDefault()
+      const editor = getActiveEditor()
+      if (file && editor?.acceptsPictures()) editor.pasteImage(file, true)
+    },
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setText(e.target.value)
       onTextChange?.(e.target.value)

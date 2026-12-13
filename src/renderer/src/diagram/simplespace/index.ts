@@ -7,7 +7,7 @@ import { layoutOf, registerDiagramHooks } from '../editor/actions'
 import { createBranch, freeAnchor, hangsOn, isLine, lineUnder, reconnectConnection, routeConnection } from './connections'
 import { hitTestDiagram } from '../editor/hitTest'
 import { isKindOf, type EdgeView, type Point, type View } from '../../model'
-import { addPictureAt } from './picture'
+import { addPictureAt, setBlockPicture } from './picture'
 import { buildEdgeLayout } from '../layout/edges'
 import { registerEdgeNotation, registerNodeNotation } from '../render/registry'
 import { layoutBlock, scaleOf } from './layout'
@@ -82,7 +82,8 @@ export function registerSimpleSpaceNotations(): void {
     growsWithText: true,
     reconnect: reconnectConnection,
     liveReconnect: true,
-    addPicture: addPictureAt
+    addPicture: addPictureAt,
+    setPicture: setBlockPicture
   })
   registerNodeNotation('SimpleSpaceBlockView', { layout: layoutBlock, Render: BlockNode, openTarget: openTargetOf })
   registerEdgeNotation('SimpleSpaceConnectionView', {

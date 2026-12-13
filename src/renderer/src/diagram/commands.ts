@@ -207,12 +207,12 @@ function duplicateOffset(diagram: Diagram): { x: number; y: number } {
 export async function pasteClipboard(): Promise<string[]> {
   const diagram = currentDiagram()
   if (!diagram) return []
-  // A copied picture goes onto a diagram that takes pictures (Simple Space); the views on the clipboard are kept otherwise.
+  // A copied picture goes onto a diagram that takes pictures (Simple Space): inside the selected block, else on its own. The views on the clipboard are kept otherwise.
   const editor = getActiveEditor(diagram._id)
   if (editor?.acceptsPictures()) {
     const picture = await clipboardPicture()
     if (picture) {
-      editor.pasteImage(picture)
+      editor.pasteImage(picture, true)
       return []
     }
   }

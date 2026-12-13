@@ -3,7 +3,7 @@
  * only the picture (`bare`). It is an ordinary block, so it moves, resizes, connects and nests like one.
  */
 import { createNode } from '../../commands'
-import type { Point } from '../../model'
+import { isKindOf, type Point, type View } from '../../model'
 import { currentCreationScale, withGeometry, type DiagramEnv } from '../editor/actions'
 import type { DiagramLayout } from '../layout/types'
 import { imageOf } from './image'
@@ -37,4 +37,17 @@ export function addPictureAt(env: DiagramEnv, layout: DiagramLayout, url: string
     b.set(plan.model, 'bare', true)
     return plan.view._id
   })
+}
+
+/**
+ * Puts a picture inside an existing block (it shows above the block's text), one operation. False for a view that is
+ * not a block, or a block that is only a picture (that one takes no text or second picture).
+ */
+export function setBlockPicture(env: DiagramEnv, viewId: string, url: string): boolean {
+  if (!imageOf(url)) return false
+  const view = env.engine.repository.get(viewId) as View | undefined
+  const model = view && isKindOf(view, 'NodeView') ? view.model : null
+  if (!model || !isKindOf(model, 'SimpleSpaceBlock') || model['bare'] === true) return false
+  env.engine.transact('Set Image', (b) => b.set(model, 'image', url))
+  return true
 }
