@@ -51,6 +51,22 @@ export function releaseUrl(version: string): string {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.2.2',
+    date: '2026-12-12',
+    features: [
+      {
+        title: 'Pictures inside blocks',
+        description:
+          'In Simple Space, drop a picture on a block, paste it with a block selected, or select the block and press G: the picture goes inside that block. With nothing selected it is still a picture of its own.',
+        illustration: 'simple-space'
+      }
+    ],
+    minor: [
+      { kind: 'improved', text: 'Simple Space: the right-click menu on the canvas keeps only what a space uses.' },
+      { kind: 'fixed', text: 'Simple Space: pasting a copied picture while a block text was open pasted its code as text and froze the editor.' }
+    ]
+  },
+  {
     version: '0.2.1',
     date: '2026-12-11',
     features: [
