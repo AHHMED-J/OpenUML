@@ -33,7 +33,7 @@ function toolTip(label: string, toolId: string, lockable: boolean): string {
   return lockable ? `${label} (${key}). Shift+${key} or a double-click keeps it` : `${label} (${key})`
 }
 
-/** Adds a picture from a file, in the middle of the view (as a pasted one is). */
+/** Adds a picture from a file: inside the selected block, or in the middle of the view. */
 function ImageTool(): React.JSX.Element {
   const input = useRef<HTMLInputElement>(null)
   // The G key opens the same picker.
@@ -45,11 +45,12 @@ function ImageTool(): React.JSX.Element {
     if (!file) return
     const editor = getActiveEditor()
     if (!editor || !editor.acceptsPictures()) return uiStore.getState().toast('Open a Simple Space to add a picture.')
-    editor.pasteImage(file)
+    // With a block selected the picture goes inside it; otherwise it is a picture of its own.
+    editor.pasteImage(file, true)
   }
   return (
     <>
-      <button className="tool-item" data-tip={`${toolTip('Image', 'image', false)}: a picture from a file, in the middle of the view`} onClick={() => input.current?.click()}>
+      <button className="tool-item" data-tip={`${toolTip('Image', 'image', false)}: a picture from a file, inside the selected block or in the middle of the view`} onClick={() => input.current?.click()}>
         <span className="tool-icon">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
             <rect x="3" y="4" width="18" height="16" rx="2" />

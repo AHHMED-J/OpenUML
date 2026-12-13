@@ -22,8 +22,11 @@ export interface EditorHandle {
   focus(): void
   /** Whether this diagram takes pictures (pasted or dropped). */
   acceptsPictures(): boolean
-  /** Places a picture from the clipboard in the middle of the visible area. */
-  pasteImage(file: Blob): void
+  /**
+   * Places a picture in the middle of the visible area; with `intoSelected`, inside the selected block instead
+   * (when one block is selected and can hold it).
+   */
+  pasteImage(file: Blob, intoSelected?: boolean): void
 }
 
 let active: EditorHandle | null = null

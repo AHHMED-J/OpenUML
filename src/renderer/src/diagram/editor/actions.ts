@@ -76,6 +76,8 @@ export interface DiagramHooks {
   normalize?(b: OperationBuilder, env: DiagramEnv): void
   /** Places a picture (a data URL) on the canvas at `at`; returns the new view's ID, or null when it cannot go there. */
   addPicture?(env: DiagramEnv, layout: DiagramLayout, url: string, at: Point, natural: { readonly width: number; readonly height: number }): string | null
+  /** Puts a picture (a data URL) inside an existing block, instead of placing a new one; false when that view cannot hold one. */
+  setPicture?(env: DiagramEnv, viewId: string, url: string): boolean
   /** A node was resized from `from` to `to` (inside the same operation): e.g. its text grows with it. */
   resized?(b: OperationBuilder, env: DiagramEnv, view: NodeView, from: Rect, to: Rect): void
   /** Typing in place makes the node grow to hold its text (the layout reads the typed text, see `liveText.ts`). */

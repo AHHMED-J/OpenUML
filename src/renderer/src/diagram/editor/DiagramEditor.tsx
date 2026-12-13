@@ -678,7 +678,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
 
   // ---- Active editor handle (commands: fit, paste position, quick edit, zoom).
   /** The picture placer of the last render (the handle is made before it, once). */
-  const pictureRef = useRef<((file: Blob, at: Point | null) => Promise<void>) | null>(null)
+  const pictureRef = useRef<((file: Blob, at: Point | null, intoSelected?: boolean) => Promise<void>) | null>(null)
   const handle = useMemo<EditorHandle>(
     () => ({
       diagramId,
@@ -745,8 +745,8 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
         const en = live.current.env
         return en !== null && hooksFor(en.diagram)?.addPicture !== undefined
       },
-      pasteImage(file: Blob) {
-        void pictureRef.current?.(file, null)
+      pasteImage(file: Blob, intoSelected?: boolean) {
+        void pictureRef.current?.(file, null, intoSelected)
       }
     }),
     [diagramId, zoomAround, onZoomChange, openQuickEdit, getScroll, setScroll, repository]
@@ -1525,7 +1525,7 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     const en = live.current.env
     return en !== null && hooksFor(en.diagram)?.addPicture !== undefined
   }
-  const placePicture = async (file: Blob, at: Point | null): Promise<void> => {
+  const placePicture = async (file: Blob, at: Point | null, intoSelected = false): Promise<void> => {
     const en = live.current.env
     const hooks = en ? hooksFor(en.diagram) : undefined
     if (!en || !hooks?.addPicture) return
@@ -1538,6 +1538,9 @@ export function DiagramEditor(props: DiagramEditorProps): React.JSX.Element {
     const center = at ?? (el ? { x: (at0.x + el.clientWidth / 2) / z, y: (at0.y + el.clientHeight / 2) / z } : { x: 0, y: 0 })
     const current = live.current.layout
     if (!current) return
+    // A picture dropped on a block (or added with a block selected) goes inside that block.
+    const holder = at ? hitTestDiagram(current, at, { selected: new Set(), zoom: z, nodesOnly: true })?.viewId : intoSelected && selectedViewIds.length === 1 ? selectedViewIds[0] : undefined
+    if (holder && hooks.setPicture?.(en, holder, picture.url)) return setSelection([holder])
     const id = hooks.addPicture(en, current, picture.url, center, picture)
     if (id) setSelection([id])
     else notify('A picture cannot go here.')
